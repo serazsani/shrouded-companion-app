@@ -43,6 +43,9 @@ class CharacterRepository(context: Context) {
         private const val KEY_CHARACTERS = "key_characters_list"
         private const val KEY_LAST_OPENED_ID = "key_last_opened_character_id"
         private const val KEY_THEME_MODE = "key_app_theme_mode"
+        private const val KEY_GM_INVENTORY = "key_gm_inventory"
+        private const val KEY_GM_MAGIC_OBJECTS = "key_gm_magic_objects"
+        private const val KEY_GM_CRAFTING_PROJECTS = "key_gm_crafting_projects"
     }
 
     private fun parseInventoryItemFromJsonObject(iObj: JSONObject): InventoryItem {
@@ -583,5 +586,182 @@ class CharacterRepository(context: Context) {
 
     fun setThemeMode(mode: AppThemeMode) {
         prefs.edit().putString(KEY_THEME_MODE, mode.name).apply()
+    }
+
+    // --- GM Persistence Methods ---
+
+    fun parseMagicObjectFromJsonObject(mObj: JSONObject): MagicObject {
+        val shapeType = SpellShapeType.fromString(mObj.optString("shapeType"))
+        val shapeMeters = mObj.optInt("shapeMeters", 0)
+
+        return MagicObject(
+            id = mObj.getString("id"),
+            name = mObj.getString("name"),
+            type = MagicType.fromString(mObj.optString("type")),
+            runeType = if (mObj.has("runeType") && !mObj.isNull("runeType")) RuneType.fromString(mObj.getString("runeType")) else null,
+            isEquipped = mObj.optBoolean("isEquipped", false),
+            attachedItemId = if (mObj.has("attachedItemId") && !mObj.isNull("attachedItemId")) mObj.getString("attachedItemId") else null,
+            associatedSkillId = mObj.getString("associatedSkillId"),
+            frameId = mObj.getString("frameId"),
+            glyphId = mObj.getString("glyphId"),
+            potency = mObj.optInt("potency", 1),
+            wrap = mObj.optInt("wrap", 0),
+            crafterInt = mObj.optInt("crafterInt", 5),
+            crafterRunesSkill = mObj.optInt("crafterRunesSkill", 5),
+            coherence = mObj.optInt("coherence", 0),
+            useGestures = mObj.optBoolean("useGestures", false),
+            useVoice = mObj.optBoolean("useVoice", false),
+            range = SpellRange.fromString(mObj.optString("range")),
+            duration = SpellDuration.fromString(mObj.optString("duration")),
+            shape = SpellShape(shapeType, shapeMeters),
+            sv = mObj.optInt("sv", 0),
+            dc = mObj.optInt("dc", 0),
+            cv = mObj.optInt("cv", 0),
+            craftCost = mObj.optInt("craftCost", 0),
+            shortDescription = mObj.optString("shortDescription", ""),
+            longDescription = mObj.optString("longDescription", ""),
+            userComment = mObj.optString("userComment", ""),
+            createdAt = mObj.optLong("createdAt", System.currentTimeMillis())
+        )
+    }
+
+    fun serializeMagicObjectToJsonObject(mObj: MagicObject): JSONObject {
+        return JSONObject().apply {
+            put("id", mObj.id)
+            put("name", mObj.name)
+            put("type", mObj.type.name)
+            put("runeType", mObj.runeType?.name ?: JSONObject.NULL)
+            put("isEquipped", mObj.isEquipped)
+            put("attachedItemId", mObj.attachedItemId ?: JSONObject.NULL)
+            put("associatedSkillId", mObj.associatedSkillId)
+            put("frameId", mObj.frameId)
+            put("glyphId", mObj.glyphId)
+            put("potency", mObj.potency)
+            put("wrap", mObj.wrap)
+            put("crafterInt", mObj.crafterInt)
+            put("crafterRunesSkill", mObj.crafterRunesSkill)
+            put("coherence", mObj.coherence)
+            put("useGestures", mObj.useGestures)
+            put("useVoice", mObj.useVoice)
+            put("range", mObj.range.name)
+            put("duration", mObj.duration.name)
+            put("shapeType", mObj.shape.type.name)
+            put("shapeMeters", mObj.shape.meters)
+            put("sv", mObj.sv)
+            put("dc", mObj.dc)
+            put("cv", mObj.cv)
+            put("craftCost", mObj.craftCost)
+            put("shortDescription", mObj.shortDescription)
+            put("longDescription", mObj.longDescription)
+            put("userComment", mObj.userComment)
+            put("createdAt", mObj.createdAt)
+        }
+    }
+
+    fun parseCraftingProjectFromJsonObject(pObj: JSONObject): CraftingProject {
+        val assocItemObj = pObj.optJSONObject("associatedItem")
+        val assocItem = if (assocItemObj != null) {
+            parseInventoryItemFromJsonObject(assocItemObj)
+        } else null
+
+        return CraftingProject(
+            id = pObj.getString("id"),
+            name = pObj.getString("name"),
+            itemName = pObj.optString("itemName", pObj.getString("name")),
+            projectType = CraftingProjectType.fromString(pObj.optString("projectType")),
+            skillId = pObj.optString("skillId", "craft"),
+            dc = pObj.optInt("dc", 10),
+            cv = pObj.optInt("cv", 50),
+            craftCost = pObj.optInt("craftCost", 10),
+            description = pObj.optString("description", ""),
+            progress = pObj.optInt("progress", 0),
+            associatedItem = assocItem,
+            createdAt = pObj.optLong("createdAt", System.currentTimeMillis())
+        )
+    }
+
+    fun serializeCraftingProjectToJsonObject(proj: CraftingProject): JSONObject {
+        return JSONObject().apply {
+            put("id", proj.id)
+            put("name", proj.name)
+            put("itemName", proj.itemName)
+            put("projectType", proj.projectType.name)
+            put("skillId", proj.skillId)
+            put("dc", proj.dc)
+            put("cv", proj.cv)
+            put("craftCost", proj.craftCost)
+            put("description", proj.description)
+            put("progress", proj.progress)
+            put("createdAt", proj.createdAt)
+            if (proj.associatedItem != null) {
+                put("associatedItem", serializeInventoryItemToJsonObject(proj.associatedItem))
+            }
+        }
+    }
+
+    fun getGMInventory(): List<InventoryItem> {
+        val jsonString = prefs.getString(KEY_GM_INVENTORY, null) ?: return emptyList()
+        val list = mutableListOf<InventoryItem>()
+        try {
+            val jsonArray = JSONArray(jsonString)
+            for (i in 0 until jsonArray.length()) {
+                list.add(parseInventoryItemFromJsonObject(jsonArray.getJSONObject(i)))
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+        return list
+    }
+
+    fun saveGMInventory(list: List<InventoryItem>) {
+        val jsonArray = JSONArray()
+        for (item in list) {
+            jsonArray.put(serializeInventoryItemToJsonObject(item))
+        }
+        prefs.edit().putString(KEY_GM_INVENTORY, jsonArray.toString()).apply()
+    }
+
+    fun getGMMagicObjects(): List<MagicObject> {
+        val jsonString = prefs.getString(KEY_GM_MAGIC_OBJECTS, null) ?: return emptyList()
+        val list = mutableListOf<MagicObject>()
+        try {
+            val jsonArray = JSONArray(jsonString)
+            for (i in 0 until jsonArray.length()) {
+                list.add(parseMagicObjectFromJsonObject(jsonArray.getJSONObject(i)))
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+        return list
+    }
+
+    fun saveGMMagicObjects(list: List<MagicObject>) {
+        val jsonArray = JSONArray()
+        for (mObj in list) {
+            jsonArray.put(serializeMagicObjectToJsonObject(mObj))
+        }
+        prefs.edit().putString(KEY_GM_MAGIC_OBJECTS, jsonArray.toString()).apply()
+    }
+
+    fun getGMCraftingProjects(): List<CraftingProject> {
+        val jsonString = prefs.getString(KEY_GM_CRAFTING_PROJECTS, null) ?: return emptyList()
+        val list = mutableListOf<CraftingProject>()
+        try {
+            val jsonArray = JSONArray(jsonString)
+            for (i in 0 until jsonArray.length()) {
+                list.add(parseCraftingProjectFromJsonObject(jsonArray.getJSONObject(i)))
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+        return list
+    }
+
+    fun saveGMCraftingProjects(list: List<CraftingProject>) {
+        val jsonArray = JSONArray()
+        for (proj in list) {
+            jsonArray.put(serializeCraftingProjectToJsonObject(proj))
+        }
+        prefs.edit().putString(KEY_GM_CRAFTING_PROJECTS, jsonArray.toString()).apply()
     }
 }

@@ -55,16 +55,21 @@ import com.example.shroudedcompanion.data.repository.SkillsRepository
 import com.example.shroudedcompanion.data.repository.ToolRepository
 import com.example.shroudedcompanion.data.repository.WeaponsRepository
 
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.FolderZip
+
 @Composable
 fun InventoryItemCard(
     item: InventoryItem,
     isExpanded: Boolean,
     onToggleExpand: () -> Unit,
-    onToggleEquip: (Boolean) -> Unit,
+    onToggleEquip: ((Boolean) -> Unit)?,
     onDeleteItem: () -> Unit,
     modifier: Modifier = Modifier,
     attachedItemName: String? = null,
     onRequestRepairProject: (() -> Unit)? = null,
+    onExportPdf: (() -> Unit)? = null,
+    onExportAsProject: (() -> Unit)? = null,
     allInventory: List<InventoryItem> = emptyList(),
     onUpdateFullInventory: ((List<InventoryItem>) -> Unit)? = null,
     allMagicObjects: List<MagicObject> = emptyList(),
@@ -267,10 +272,10 @@ fun InventoryItemCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (showEquipCheckbox && item.isEquippable) {
+                if (showEquipCheckbox && item.isEquippable && onToggleEquip != null) {
                     Checkbox(
                         checked = item.isEquipped,
-                        onCheckedChange = { onToggleEquip(it) }
+                        onCheckedChange = { onToggleEquip.invoke(it) }
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                 }
@@ -724,6 +729,48 @@ fun InventoryItemCard(
                     }
 
                     Spacer(modifier = Modifier.height(14.dp))
+
+                    // Export Actions Row if enabled
+                    if (onExportPdf != null || onExportAsProject != null) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (onExportPdf != null) {
+                                OutlinedButton(
+                                    onClick = onExportPdf,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Download,
+                                        contentDescription = "Export PDF",
+                                        modifier = Modifier.size(16.dp),
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Export PDF")
+                                }
+                            }
+
+                            if (onExportAsProject != null) {
+                                OutlinedButton(
+                                    onClick = onExportAsProject,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.FolderZip,
+                                        contentDescription = "Export as Project",
+                                        modifier = Modifier.size(16.dp),
+                                        tint = MaterialTheme.colorScheme.tertiary
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Export Project")
+                                }
+                            }
+                        }
+                    }
 
                     // Bottom Action Row: Wrench/Repair Button & Delete Button
                     Row(

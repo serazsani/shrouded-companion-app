@@ -37,6 +37,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.FolderZip
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -73,6 +75,8 @@ fun MagicObjectCard(
     onUpdateMagicObject: ((MagicObject) -> Unit)? = null,
     onToggleEquip: ((Boolean) -> Unit)? = null,
     onRequestRepairOverloaded: (() -> Unit)? = null,
+    onExportPdf: (() -> Unit)? = null,
+    onExportAsProject: (() -> Unit)? = null,
     allInventory: List<InventoryItem> = emptyList(),
     showEquipCheckbox: Boolean = true,
     showBadges: Boolean = true,
@@ -120,11 +124,14 @@ fun MagicObjectCard(
         characterSkills.getSkillState("scveil").level
     }
 
-    val mpCosts = remember(magicObject.sv, associatedSkillLevel, powLevel, magicObject.useGestures, gestureSkillLevel, magicObject.useVoice, voiceSkillLevel) {
+    val effectivePow = if (powLevel > 0) powLevel else (if (magicObject.crafterInt > 0) magicObject.crafterInt else 5)
+    val effectiveSkillLevel = if (associatedSkillLevel > 0) associatedSkillLevel else (if (magicObject.crafterRunesSkill > 0) magicObject.crafterRunesSkill else 5)
+
+    val mpCosts = remember(magicObject.sv, effectiveSkillLevel, effectivePow, magicObject.useGestures, gestureSkillLevel, magicObject.useVoice, voiceSkillLevel) {
         MagicRepository.calculateSpellMpCosts(
             sv = magicObject.sv,
-            associatedSkillLevel = associatedSkillLevel,
-            powLevel = powLevel,
+            associatedSkillLevel = effectiveSkillLevel,
+            powLevel = effectivePow,
             useGestures = magicObject.useGestures,
             gestureSkillLevel = gestureSkillLevel,
             useVoice = magicObject.useVoice,
@@ -161,7 +168,7 @@ fun MagicObjectCard(
         )
 
         val newCoh = if (magicObject.type == MagicType.SPELL) {
-            MagicRepository.calculateCoherenceForSpell(powLevel, associatedSkillLevel, newPotency, newWrap)
+            MagicRepository.calculateCoherenceForSpell(effectivePow, effectiveSkillLevel, newPotency, newWrap)
         } else {
             MagicRepository.calculateCoherenceForRune(magicObject.crafterInt, magicObject.crafterRunesSkill, newPotency, newWrap)
         }
@@ -492,6 +499,48 @@ fun MagicObjectCard(
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
+
+                    // Export Actions Row
+                    if (onExportPdf != null || onExportAsProject != null) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (onExportPdf != null) {
+                                OutlinedButton(
+                                    onClick = onExportPdf,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Download,
+                                        contentDescription = "Export PDF",
+                                        modifier = Modifier.size(16.dp),
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Export PDF")
+                                }
+                            }
+
+                            if (onExportAsProject != null) {
+                                OutlinedButton(
+                                    onClick = onExportAsProject,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.FolderZip,
+                                        contentDescription = "Export as Project",
+                                        modifier = Modifier.size(16.dp),
+                                        tint = MaterialTheme.colorScheme.tertiary
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Export Project")
+                                }
+                            }
+                        }
+                    }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),

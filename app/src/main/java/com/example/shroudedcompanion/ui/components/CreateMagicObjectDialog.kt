@@ -76,7 +76,8 @@ fun CreateMagicObjectDialog(
     characterBackground: CharacterBackground = CharacterBackground(),
     onCreateMagicObject: (MagicObject) -> Unit,
     onCreateProject: (CraftingProject) -> Unit,
-    onDismissRequest: () -> Unit
+    onDismissRequest: () -> Unit,
+    isGM: Boolean = false
 ) {
     var name by remember { mutableStateOf("") }
     var magicType by remember { mutableStateOf(MagicType.SPELL) }
@@ -84,16 +85,24 @@ fun CreateMagicObjectDialog(
     var showGlyphInfoSheet by remember { mutableStateOf(false) }
 
     val isRune = magicType == MagicType.RUNE
+    val ignorePerks = isRune || isGM
 
     val allPerkIds = remember(characterSkills) {
         characterSkills.skillsMap.values.flatMap { it.selectedPerkIds }.toSet()
     }
 
     // Skill Filtering:
-    // Spells: magic skills learned at level 1+ with available frames (checking perk requirements)
-    // Runes: all magic skills with available frames (ignoring perk & level requirements)
-    val magicSkills = remember(characterSkills, magicType, allPerkIds) {
-        if (magicType == MagicType.SPELL) {
+    // GM / Runes: all magic skills with available frames (ignoring perk & level requirements)
+    // Character Spells: magic skills learned at level 1+ with available frames (checking perk requirements)
+    val magicSkills = remember(characterSkills, magicType, allPerkIds, isGM) {
+        if (ignorePerks) {
+            SkillsRepository.ALL_SKILLS.filter { skill ->
+                skill.category == SkillCategory.MAGIC &&
+                        MagicRepository.getAvailableFramesForSkill(skill.id, emptySet(), ignorePerks = true).isNotEmpty()
+            }.ifEmpty {
+                SkillsRepository.ALL_SKILLS.filter { it.category == SkillCategory.MAGIC }
+            }
+        } else {
             SkillsRepository.ALL_SKILLS.filter { skill ->
                 val state = characterSkills.getSkillState(skill.id)
                 skill.category == SkillCategory.MAGIC &&
@@ -108,13 +117,6 @@ fun CreateMagicObjectDialog(
                             state.level >= 1
                 }
             }
-        } else {
-            SkillsRepository.ALL_SKILLS.filter { skill ->
-                skill.category == SkillCategory.MAGIC &&
-                        MagicRepository.getAvailableFramesForSkill(skill.id, emptySet(), ignorePerks = true).isNotEmpty()
-            }.ifEmpty {
-                SkillsRepository.ALL_SKILLS.filter { it.category == SkillCategory.MAGIC }
-            }
         }
     }
 
@@ -122,8 +124,8 @@ fun CreateMagicObjectDialog(
         mutableStateOf(magicSkills.firstOrNull() ?: SkillsRepository.ALL_SKILLS.first { it.category == SkillCategory.MAGIC })
     }
 
-    val availableFrames = remember(selectedSkill, allPerkIds, isRune) {
-        MagicRepository.getAvailableFramesForSkill(selectedSkill.id, allPerkIds, ignorePerks = isRune)
+    val availableFrames = remember(selectedSkill, allPerkIds, ignorePerks) {
+        MagicRepository.getAvailableFramesForSkill(selectedSkill.id, allPerkIds, ignorePerks = ignorePerks)
     }
 
     var selectedFrame by remember(availableFrames) {
@@ -134,8 +136,8 @@ fun CreateMagicObjectDialog(
         ))
     }
 
-    val availableGlyphs = remember(selectedFrame, allPerkIds, isRune) {
-        MagicRepository.getAvailableGlyphsForFrame(selectedFrame, allPerkIds, ignorePerks = isRune)
+    val availableGlyphs = remember(selectedFrame, allPerkIds, ignorePerks) {
+        MagicRepository.getAvailableGlyphsForFrame(selectedFrame, allPerkIds, ignorePerks = ignorePerks)
     }
 
     var selectedGlyph by remember(availableGlyphs) {
@@ -178,15 +180,18 @@ fun CreateMagicObjectDialog(
         characterSkills.getSkillState("scveil").level
     }
 
-    val maxWrap = if (magicType == MagicType.SPELL) veilSkillLevel else 10
+    val maxWrap = if (magicType == MagicType.SPELL) (if (isGM) 10 else veilSkillLevel) else 10
 
     if (wrap > maxWrap) {
         wrap = maxWrap
     }
 
-    val calculatedCoh = remember(magicType, powLevel, associatedSkillLevel, crafterInt, crafterRunesSkill, potency, wrap) {
+    val effectivePow = if (isGM && magicType == MagicType.SPELL) crafterInt else powLevel
+    val effectiveSkillLevel = if (isGM && magicType == MagicType.SPELL) crafterRunesSkill else associatedSkillLevel
+
+    val calculatedCoh = remember(magicType, effectivePow, effectiveSkillLevel, crafterInt, crafterRunesSkill, potency, wrap, isGM) {
         if (magicType == MagicType.SPELL) {
-            MagicRepository.calculateCoherenceForSpell(powLevel, associatedSkillLevel, potency, wrap)
+            MagicRepository.calculateCoherenceForSpell(effectivePow, effectiveSkillLevel, potency, wrap)
         } else {
             MagicRepository.calculateCoherenceForRune(crafterInt, crafterRunesSkill, potency, wrap)
         }
@@ -560,46 +565,97 @@ fun CreateMagicObjectDialog(
                         Spacer(modifier = Modifier.height(8.dp))
 
                         if (magicType == MagicType.SPELL) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Wrap ($wrap / Max Veil Lvl: $veilSkillLevel)",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    if (veilSkillLevel == 0) {
-                                        Text(
-                                            text = "Requires Veil skill (scveil) to use Wrap",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.outline
-                                        )
+                            if (isGM) {
+                                // Caster POW
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(text = "Caster POW Ability: ", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                                    IconButton(onClick = { if (crafterInt > 1) crafterInt-- }, enabled = crafterInt > 1, modifier = Modifier.size(28.dp)) {
+                                        Icon(Icons.Default.Remove, contentDescription = "Decrease POW", modifier = Modifier.size(14.dp))
+                                    }
+                                    Text(text = "$crafterInt", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp))
+                                    IconButton(onClick = { if (crafterInt < 13) crafterInt++ }, enabled = crafterInt < 13, modifier = Modifier.size(28.dp)) {
+                                        Icon(Icons.Default.Add, contentDescription = "Increase POW", modifier = Modifier.size(14.dp))
                                     }
                                 }
 
-                                IconButton(
-                                    onClick = { if (wrap > 0) wrap-- },
-                                    enabled = wrap > 0,
-                                    modifier = Modifier.size(28.dp)
+                                Spacer(modifier = Modifier.height(4.dp))
+
+                                // Caster Skill Level
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(Icons.Default.Remove, contentDescription = "Decrease Wrap", modifier = Modifier.size(14.dp))
+                                    Text(text = "Caster Magic Skill Level: ", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                                    IconButton(onClick = { if (crafterRunesSkill > 1) crafterRunesSkill-- }, enabled = crafterRunesSkill > 1, modifier = Modifier.size(28.dp)) {
+                                        Icon(Icons.Default.Remove, contentDescription = "Decrease Skill Lvl", modifier = Modifier.size(14.dp))
+                                    }
+                                    Text(text = "$crafterRunesSkill", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp))
+                                    IconButton(onClick = { if (crafterRunesSkill < 10) crafterRunesSkill++ }, enabled = crafterRunesSkill < 10, modifier = Modifier.size(28.dp)) {
+                                        Icon(Icons.Default.Add, contentDescription = "Increase Skill Lvl", modifier = Modifier.size(14.dp))
+                                    }
                                 }
 
-                                Text(
-                                    text = "$wrap",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 8.dp)
-                                )
+                                Spacer(modifier = Modifier.height(4.dp))
 
-                                IconButton(
-                                    onClick = { if (wrap < maxWrap) wrap++ },
-                                    enabled = wrap < maxWrap,
-                                    modifier = Modifier.size(28.dp)
+                                // Wrap
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(Icons.Default.Add, contentDescription = "Increase Wrap", modifier = Modifier.size(14.dp))
+                                    Text(text = "Wrap (0 - 10): ", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                                    IconButton(onClick = { if (wrap > 0) wrap-- }, enabled = wrap > 0, modifier = Modifier.size(28.dp)) {
+                                        Icon(Icons.Default.Remove, contentDescription = "Decrease Wrap", modifier = Modifier.size(14.dp))
+                                    }
+                                    Text(text = "$wrap", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp))
+                                    IconButton(onClick = { if (wrap < 10) wrap++ }, enabled = wrap < 10, modifier = Modifier.size(28.dp)) {
+                                        Icon(Icons.Default.Add, contentDescription = "Increase Wrap", modifier = Modifier.size(14.dp))
+                                    }
+                                }
+                            } else {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Wrap ($wrap / Max Veil Lvl: $veilSkillLevel)",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        if (veilSkillLevel == 0) {
+                                            Text(
+                                                text = "Requires Veil skill (scveil) to use Wrap",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.outline
+                                            )
+                                        }
+                                    }
+
+                                    IconButton(
+                                        onClick = { if (wrap > 0) wrap-- },
+                                        enabled = wrap > 0,
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Icon(Icons.Default.Remove, contentDescription = "Decrease Wrap", modifier = Modifier.size(14.dp))
+                                    }
+
+                                    Text(
+                                        text = "$wrap",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 8.dp)
+                                    )
+
+                                    IconButton(
+                                        onClick = { if (wrap < maxWrap) wrap++ },
+                                        enabled = wrap < maxWrap,
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Icon(Icons.Default.Add, contentDescription = "Increase Wrap", modifier = Modifier.size(14.dp))
+                                    }
                                 }
                             }
                         } else {

@@ -9,9 +9,11 @@ import com.example.shroudedcompanion.data.model.CharacterMoney
 import com.example.shroudedcompanion.data.model.CharacterProfile
 import com.example.shroudedcompanion.data.model.CharacterSkills
 import com.example.shroudedcompanion.data.model.CraftingProject
+import com.example.shroudedcompanion.data.model.EncounterProfile
 import com.example.shroudedcompanion.data.model.InventoryItem
 import com.example.shroudedcompanion.data.model.MagicObject
 import com.example.shroudedcompanion.data.repository.CharacterRepository
+import com.example.shroudedcompanion.data.repository.EncounterRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,11 +32,16 @@ data class MainUiState(
     val currentScreen: AppScreen = AppScreen.CHARACTERS,
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM_DEFAULT,
     val characters: List<CharacterProfile> = emptyList(),
-    val selectedCharacter: CharacterProfile? = null
+    val selectedCharacter: CharacterProfile? = null,
+    val gmInventory: List<InventoryItem> = emptyList(),
+    val gmMagicObjects: List<MagicObject> = emptyList(),
+    val gmCraftingProjects: List<CraftingProject> = emptyList(),
+    val encounters: List<EncounterProfile> = emptyList()
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = CharacterRepository(application)
+    private val encounterRepository = EncounterRepository(application)
 
     private val _uiState = MutableStateFlow(MainUiState())
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
@@ -47,6 +54,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val themeMode = repository.getThemeMode()
         val characters = repository.getAllCharacters()
         val lastOpenedId = repository.getLastOpenedCharacterId()
+        val gmInv = repository.getGMInventory()
+        val gmMagic = repository.getGMMagicObjects()
+        val gmProjects = repository.getGMCraftingProjects()
+        val encounters = encounterRepository.getAllEncounters()
 
         var initialCharacter: CharacterProfile? = null
         val initialScreen: AppScreen
@@ -69,7 +80,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 themeMode = themeMode,
                 characters = characters,
                 selectedCharacter = initialCharacter,
-                currentScreen = initialScreen
+                currentScreen = initialScreen,
+                gmInventory = gmInv,
+                gmMagicObjects = gmMagic,
+                gmCraftingProjects = gmProjects,
+                encounters = encounters
             )
         }
     }
@@ -302,5 +317,38 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun updateThemeMode(mode: AppThemeMode) {
         repository.setThemeMode(mode)
         _uiState.update { it.copy(themeMode = mode) }
+    }
+
+    fun updateGMInventory(newInv: List<InventoryItem>) {
+        repository.saveGMInventory(newInv)
+        _uiState.update { it.copy(gmInventory = newInv) }
+    }
+
+    fun updateGMMagicObjects(newMagic: List<MagicObject>) {
+        repository.saveGMMagicObjects(newMagic)
+        _uiState.update { it.copy(gmMagicObjects = newMagic) }
+    }
+
+    fun updateGMCraftingProjects(newProjects: List<CraftingProject>) {
+        repository.saveGMCraftingProjects(newProjects)
+        _uiState.update { it.copy(gmCraftingProjects = newProjects) }
+    }
+
+    fun createEncounter(encounter: EncounterProfile) {
+        encounterRepository.saveEncounter(encounter)
+        val updated = encounterRepository.getAllEncounters()
+        _uiState.update { it.copy(encounters = updated) }
+    }
+
+    fun updateEncounter(encounter: EncounterProfile) {
+        encounterRepository.saveEncounter(encounter)
+        val updated = encounterRepository.getAllEncounters()
+        _uiState.update { it.copy(encounters = updated) }
+    }
+
+    fun deleteEncounter(id: String) {
+        encounterRepository.deleteEncounter(id)
+        val updated = encounterRepository.getAllEncounters()
+        _uiState.update { it.copy(encounters = updated) }
     }
 }
