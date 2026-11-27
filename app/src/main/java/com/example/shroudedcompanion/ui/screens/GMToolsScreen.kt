@@ -178,7 +178,7 @@ fun GMToolsScreen(
                     is PendingGMExport.ExportItemPdf -> {
                         val item = exportTask.item
                         if (item.category == ItemCategory.WEAPONS) {
-                            PdfExportManager.exportWeapon(context, item, uri, null)
+                            PdfExportManager.exportWeapon(context, item, uri, null, gmInventory, gmMagicObjects)
                             Toast.makeText(context, "Exported weapon ${item.name} to PDF!", Toast.LENGTH_SHORT).show()
                         } else if (item.category == ItemCategory.TOOLS) {
                             PdfExportManager.exportTool(context, item, uri, gmMagicObjects)
@@ -415,9 +415,7 @@ fun GMToolsScreen(
                                                         val updatedMagic = gmMagicObjects.filter { it.attachedItemId != item.id }
                                                         onUpdateGMMagicObjects(updatedMagic)
                                                     },
-                                                    onRequestRepairProject = {
-                                                        repairItemTarget = item
-                                                    },
+                                                    onRequestRepairProject = if (item.category == ItemCategory.WEAPONS) null else { { repairItemTarget = item } },
                                                     onExportPdf = if (canExportPdf) { { launchExportItemPdf(item) } } else null,
                                                     onExportAsProject = if (canExportProject) { { launchExportItemProject(item) } } else null,
                                                     allInventory = gmInventory,

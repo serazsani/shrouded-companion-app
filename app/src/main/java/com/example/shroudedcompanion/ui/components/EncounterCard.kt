@@ -37,12 +37,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.shroudedcompanion.data.model.AnimalRules
+import com.example.shroudedcompanion.data.model.ArmorType
 import com.example.shroudedcompanion.data.model.AttributeKey
+import com.example.shroudedcompanion.data.model.ChallengeRating
 import com.example.shroudedcompanion.data.model.EncounterBaselineType
 import com.example.shroudedcompanion.data.model.EncounterProfile
 import com.example.shroudedcompanion.data.model.InventoryItem
 import com.example.shroudedcompanion.data.model.MagicObject
 import com.example.shroudedcompanion.data.model.MagicType
+import com.example.shroudedcompanion.data.repository.ArmorRepository
 import com.example.shroudedcompanion.data.repository.EncounterRepository
 import com.example.shroudedcompanion.data.repository.MagicRepository
 import com.example.shroudedcompanion.data.repository.SkillsRepository
@@ -88,9 +91,18 @@ fun EncounterCard(
     val pow = remember(encounter.attributes) {
         encounter.attributes.currentValues[AttributeKey.POW] ?: encounter.attributes.rawLevels[AttributeKey.POW] ?: (if (isConstruct) 0 else 1)
     }
+    val igr = remember(encounter.attributes) {
+        encounter.attributes.currentValues[AttributeKey.IGR] ?: encounter.attributes.rawLevels[AttributeKey.IGR] ?: (if (isConstruct) 0 else 1)
+    }
 
     val traitCounts = remember(encounter.selectedTraitIds) {
         encounter.selectedTraitIds.groupingBy { it }.eachCount()
+    }
+
+    val selectedTraitsList = remember(encounter.selectedTraitIds) {
+        encounter.selectedTraitIds.mapNotNull { tId ->
+            EncounterRepository.ALL_ENCOUNTER_TRAITS.find { it.id == tId }
+        }
     }
 
     val resolvedTraits = remember(traitCounts) {
@@ -102,10 +114,8 @@ fun EncounterCard(
         }
     }
 
-    val traitHpBonus = remember(traitCounts) {
-        traitCounts.entries.sumOf { (tId, count) ->
-            (EncounterRepository.ALL_ENCOUNTER_TRAITS.find { it.id == tId }?.hpBonus ?: 0) * count
-        }
+    val traitHpBonus = remember(selectedTraitsList) {
+        selectedTraitsList.sumOf { it.hpBonus + it.hpBonusPerRating * (encounter.challengeRating.ordinal +1 ) }
     }
 
     // Skills & Perks Lookup
@@ -113,7 +123,6 @@ fun EncounterCard(
     val concLvl = remember(encounter.skills) { encounter.skills.getSkillState("conc").level }
     val stabLvl = remember(encounter.skills) { encounter.skills.getSkillState("stab").level }
     val resistLvl = remember(encounter.skills) { encounter.skills.getSkillState("scresist").level }
-    val percLvl = remember(encounter.skills) { encounter.skills.getSkillState("perc").level }
     val tacticsLvl = remember(encounter.skills) { encounter.skills.getSkillState("tactics").level }
     val hasEmpathy5b = remember(encounter.skills) { encounter.skills.getSkillState("empathy").selectedPerkIds.contains("empathy5b") }
     val hasEnd5b = remember(encounter.skills) { encounter.skills.getSkillState("end").selectedPerkIds.contains("end5b") }
@@ -125,7 +134,7 @@ fun EncounterCard(
         if (isConstruct) {
             vit * 3 + traitHpBonus
         } else if (isAnimal) {
-            vit + wil + res + baseRatingHp + traitHpBonus + (if (hasEnd5b) enduranceLvl else 0) + (if (hasEnd10b) vit else 0)
+            vit + wil + res + baseRatingHp + traitHpBonus + (if (selectedTraitsList.any { it.isDoubleVit } ) vit else 0)
         } else {
             vit + wil + res + (if (hasEnd5b) enduranceLvl else 0) + (if (hasEnd10b) vit else 0)
         }
@@ -135,7 +144,7 @@ fun EncounterCard(
     val br = remember(isConstruct, vit, enduranceLvl, str) {
         vit + enduranceLvl
     }
-    val mr = remember(isConstruct, percLvl, wil, concLvl) {
+    val mr = remember(isConstruct, wil, concLvl) {
         if (isConstruct) concLvl * 2 else wil + concLvl
     }
     val sr = remember(isConstruct, res, stabLvl) {
@@ -146,25 +155,12 @@ fun EncounterCard(
     }
 
     // Action Economy & Initiative
-    val traitCaBonus = remember(traitCounts) {
-        traitCounts.entries.sumOf { (tId, count) ->
-            (EncounterRepository.ALL_ENCOUNTER_TRAITS.find { it.id == tId }?.extraNotes?.let { if (it.contains("+1 CA")) 1 else 0 } ?: 0) * count
-        }
+    val traitCaBonus = remember(selectedTraitsList) {
+        selectedTraitsList.sumOf { it.caBonus }
     }
     val cas = (agi / 4) + 1 + traitCaBonus
     val mas = pow / 4
     val initiative = agi + intVal + tacticsLvl + (if (hasEmpathy5b) cha else 0)
-
-    // Damage Reduction calculation from traits + assigned armor
-    val traitDrPhysical = traitCounts.entries.sumOf { (tId, count) ->
-        (EncounterRepository.ALL_ENCOUNTER_TRAITS.find { it.id == tId }?.damageReduction?.physical ?: 0) * count
-    }
-    val traitDrFire = traitCounts.entries.sumOf { (tId, count) ->
-        (EncounterRepository.ALL_ENCOUNTER_TRAITS.find { it.id == tId }?.damageReduction?.fire ?: 0) * count
-    }
-    val traitDrIce = traitCounts.entries.sumOf { (tId, count) ->
-        (EncounterRepository.ALL_ENCOUNTER_TRAITS.find { it.id == tId }?.damageReduction?.ice ?: 0) * count
-    }
 
     // Equipment Resolutions
     val assignedWeapon = remember(encounter.assignedWeaponId, gmInventory) {
@@ -183,11 +179,37 @@ fun EncounterCard(
         encounter.assignedRuneIds.mapNotNull { id -> gmMagicObjects.find { it.id == id } }
     }
 
+    // Armor DR lifted directly from stored items
+    val armorDrPhysical = (assignedSoft?.damageReduction?.physical ?: 0) + (assignedHard?.damageReduction?.physical ?: 0)
+    val armorDrFire = (assignedSoft?.damageReduction?.fire ?: 0) + (assignedHard?.damageReduction?.fire ?: 0)
+    val armorDrIce = (assignedSoft?.damageReduction?.ice ?: 0) + (assignedHard?.damageReduction?.ice ?: 0)
+    val armorDrElectric = (assignedSoft?.damageReduction?.electric ?: 0) + (assignedHard?.damageReduction?.electric ?: 0)
+    val armorDrLight = (assignedSoft?.damageReduction?.light ?: 0) + (assignedHard?.damageReduction?.light ?: 0)
+    val armorDrShadow = (assignedSoft?.damageReduction?.shadow ?: 0) + (assignedHard?.damageReduction?.shadow ?: 0)
+    val armorDrUniversal = (assignedSoft?.damageReduction?.universal ?: 0) + (assignedHard?.damageReduction?.universal ?: 0)
+
+    // Trait DR calculations
+    val traitDrPhysical = selectedTraitsList.sumOf { it.damageReduction.physical + it.physDrPerRating * (encounter.challengeRating.ordinal + 1) }
+    val traitDrFire = selectedTraitsList.sumOf { it.damageReduction.fire }
+    val traitDrIce = selectedTraitsList.sumOf { it.damageReduction.ice }
+    val traitDrElectric = selectedTraitsList.sumOf { it.damageReduction.electric }
+    val traitDrLight = selectedTraitsList.sumOf { it.damageReduction.light }
+    val traitDrShadow = selectedTraitsList.sumOf { it.damageReduction.shadow }
+    val traitDrUniversal = selectedTraitsList.sumOf { it.damageReduction.universal }
+
+    val totalDrPhysical = armorDrPhysical + traitDrPhysical
+    val totalDrFire = armorDrFire + (encounter.allocatedElementalDr["fire"] ?: 0) + traitDrFire
+    val totalDrIce = armorDrIce + (encounter.allocatedElementalDr["ice"] ?: 0) + traitDrIce
+    val totalDrElectric = armorDrElectric + (encounter.allocatedElementalDr["electric"] ?: 0) + traitDrElectric
+    val totalDrLight = armorDrLight + (encounter.allocatedElementalDr["light"] ?: 0) + traitDrLight
+    val totalDrShadow = armorDrShadow + (encounter.allocatedElementalDr["shadow"] ?: 0) + traitDrShadow
+    val totalDrUniversal = armorDrUniversal + traitDrUniversal + if (hasEnd5b) 1 else 0 + if (hasEnd10b) 1 else 0
+
     // Unarmed Attack calculation
     val unarmedSkillLevel = remember(encounter.skills) {
         encounter.skills.getSkillState("unarmed").level
     }
-    val isAgileStrike = encounter.selectedTraitIds.contains("anim_agile_strike")
+    val isAgileStrike = selectedTraitsList.any { it.isAgileStrike }
     val ratingBaseDmg = if (isAnimal) animalConfig.baseUnarmedDmg else 0
     val unarmedAtk = unarmedSkillLevel + maxOf(str, agi)
     val unarmedDmg = (if (isAgileStrike) agi / 2 else str / 2) + ratingBaseDmg
@@ -212,6 +234,16 @@ fun EncounterCard(
                 SkillsRepository.ALL_SKILLS.flatMap { s -> s.level5Perks + s.level10Perks }.find { it.id == pId }?.name
             }
             if (list.isNotEmpty()) list.joinToString(", ") else "None"
+        }
+    }
+
+    val constructTraitsAndRunes = remember(resolvedTraits, isConstruct, assignedRunes) {
+        val traitsPart = if (resolvedTraits.isNotEmpty()) resolvedTraits.joinToString(", ") else "None"
+        if (isConstruct && assignedRunes.isNotEmpty()) {
+            val runesList = assignedRunes.joinToString(", ") { it.name }
+            if (traitsPart != "None") "$traitsPart\n\nRunes:\n$runesList" else "Runes:\n$runesList"
+        } else {
+            traitsPart
         }
     }
 
@@ -306,7 +338,7 @@ fun EncounterCard(
                     HorizontalDivider(modifier = Modifier.padding(bottom = 12.dp))
 
                     Text(
-                        text = "Attributes: STR $str, AGI $agi, VIT $vit | INT $intVal, WIL $wil | CHA $cha, RES $res, POW $pow",
+                        text = "Attributes: STR $str, AGI $agi, VIT $vit | INT $intVal, WIL $wil | CHA $cha, RES $res, POW $pow, IGR $igr",
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Bold
                     )
@@ -322,7 +354,7 @@ fun EncounterCard(
                         )
                     } else {
                         Text(
-                            text = "Traits & Features: ${if (resolvedTraits.isNotEmpty()) resolvedTraits.joinToString(", ") else "None"}",
+                            text = "Traits & Features: $constructTraitsAndRunes",
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Bold
                         )
@@ -336,14 +368,18 @@ fun EncounterCard(
                         fontWeight = FontWeight.Bold
                     )
 
-                    if (traitDrPhysical > 0 || traitDrFire > 0 || traitDrIce > 0) {
+                    if (totalDrPhysical > 0 || totalDrFire > 0 || totalDrIce > 0 || totalDrElectric > 0 || totalDrLight > 0 || totalDrShadow > 0 || totalDrUniversal > 0) {
                         Spacer(modifier = Modifier.height(4.dp))
                         val drList = mutableListOf<String>()
-                        if (traitDrPhysical > 0) drList.add("Physical DR $traitDrPhysical")
-                        if (traitDrFire > 0) drList.add("Fire DR $traitDrFire")
-                        if (traitDrIce > 0) drList.add("Ice DR $traitDrIce")
+                        if (totalDrPhysical > 0) drList.add("Physical DR $totalDrPhysical")
+                        if (totalDrFire > 0) drList.add("Fire DR $totalDrFire")
+                        if (totalDrIce > 0) drList.add("Ice DR $totalDrIce")
+                        if (totalDrElectric > 0) drList.add("Electric DR $totalDrElectric")
+                        if (totalDrLight > 0) drList.add("Light DR $totalDrLight")
+                        if (totalDrShadow > 0) drList.add("Shadow DR $totalDrShadow")
+                        if (totalDrUniversal > 0) drList.add("Universal DR $totalDrUniversal")
                         Text(
-                            text = "Trait Damage Reduction: ${drList.joinToString(", ")}",
+                            text = "Damage Reduction: ${drList.joinToString(", ")}",
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
@@ -413,16 +449,6 @@ fun EncounterCard(
                             text = "Armor & Defense: ${if (armorNames.isNotEmpty()) armorNames.joinToString(", ") else "Unarmored"}",
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Bold
-                        )
-                    }
-
-                    if (encounter.baselineType == EncounterBaselineType.CONSTRUCT && assignedRunes.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "Inscribed Runes: ${assignedRunes.joinToString(", ") { it.name }}",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.tertiary
                         )
                     }
 

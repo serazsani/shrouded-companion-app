@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -71,6 +70,7 @@ import com.example.shroudedcompanion.data.model.MagicType
 import com.example.shroudedcompanion.data.model.NpcRules
 import com.example.shroudedcompanion.data.model.SkillCategory
 import com.example.shroudedcompanion.data.model.SkillDifficultyModifiers
+import com.example.shroudedcompanion.data.repository.ArmorRepository
 import com.example.shroudedcompanion.data.repository.EncounterRepository
 import com.example.shroudedcompanion.data.repository.SkillsRepository
 
@@ -94,11 +94,27 @@ fun CreateEncounterDialog(
     // Selected Traits map: traitId -> count
     var selectedTraitsMap by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
 
+    // Strongly-typed Traits List Resolution
+    val availableTraits = remember(baselineType) {
+        EncounterRepository.getTraitsForBaseline(baselineType)
+    }
+
+    val selectedTraitsList = remember(selectedTraitsMap, availableTraits) {
+        selectedTraitsMap.entries.flatMap { (tId, count) ->
+            val trait = availableTraits.find { it.id == tId }
+            if (trait != null) List(count) { trait } else emptyList()
+        }
+    }
+
+    // Size & Trait Helper States
+    val sizeTrait = selectedTraitsList.find { it.isSize }
+    val maxStrVal = sizeTrait?.maxStrength ?: 13
+    val isZeroMaxStr = sizeTrait != null && sizeTrait.maxStrength == 0
+
     // Animal Rules Helper States
     val isAnimal = baselineType == EncounterBaselineType.ANIMAL
     val animalConfig = remember(challengeRating) { AnimalRules.getConfig(challengeRating) }
-    val isTinyBody = isAnimal && selectedTraitsMap.containsKey("anim_tiny_body")
-    val isMagicalBeast = isAnimal && selectedTraitsMap.containsKey("anim_magical_beast")
+    val isMagicalBeast = isAnimal && selectedTraitsList.any { it.isMagicalBeast }
 
     // Construct Rules Helper States
     val isConstruct = baselineType == EncounterBaselineType.CONSTRUCT
@@ -109,7 +125,7 @@ fun CreateEncounterDialog(
     val npcConfig = remember(challengeRating) { NpcRules.getConfig(challengeRating) }
 
     // Attribute Budgets for Animals
-    val bodyBudget = if (isTinyBody) animalConfig.bodyAttrPoints / 2 else animalConfig.bodyAttrPoints
+    val bodyBudget = if (isZeroMaxStr) animalConfig.bodyAttrPoints / 2 else animalConfig.bodyAttrPoints
     val mindBudget = animalConfig.mindAttrPoints
     val spiritBudget = animalConfig.spiritAttrPoints
 
@@ -120,7 +136,7 @@ fun CreateEncounterDialog(
 
     // Skills Map & NPC Perks
     var skillLevelsMap by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
-    var npcPerksMap by remember { mutableStateOf<Map<String, Set<String>>>(emptyMap()) } // skillId -> set of perkIds
+    var npcPerksMap by remember { mutableStateOf<Map<String, Set<String>>>(emptyMap()) }
     var selectedAnimalSkillIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var championLvl10Skills by remember { mutableStateOf<Set<String>>(emptySet()) }
 
@@ -141,11 +157,65 @@ fun CreateEncounterDialog(
     } else 0
     val npcPerkSpent = if (isNpc) npcPerksMap.values.sumOf { it.size } else 0
 
+    // Equipment Assignment States
+    var selectedWeaponId by remember { mutableStateOf<String?>(null) }
+    var selectedSoftArmorId by remember { mutableStateOf<String?>(null) }
+    var selectedHardArmorId by remember { mutableStateOf<String?>(null) }
+    var selectedRuneIds by remember { mutableStateOf<List<String>>(emptyList()) }
+
+    // Elemental DR Pool Allocation State
+    var allocatedElementalDr by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+
+    val traitElementalDrPool = remember(selectedTraitsList) {
+        selectedTraitsList.sumOf { it.elementalDrPoolPerRating * (challengeRating.ordinal + 1) }
+    }
+
+    // Equipment Filtering
+    val availableWeapons = remember(gmInventory) {
+        gmInventory.filter { it.category == ItemCategory.WEAPONS }
+    }
+
+    val availableSoftArmor = remember(gmInventory) {
+        gmInventory.filter { it.category == ItemCategory.ARMOR_SHIELDS && it.armorType == ArmorType.SOFT }
+    }
+
+    val availableHardArmor = remember(gmInventory) {
+        gmInventory.filter { it.category == ItemCategory.ARMOR_SHIELDS && it.armorType == ArmorType.HARD }
+    }
+
+    val availableRunes = remember(gmMagicObjects) {
+        gmMagicObjects.filter { it.type == MagicType.RUNE }
+    }
+
+    val selectedSoftArmor = remember(selectedSoftArmorId, availableSoftArmor) {
+        availableSoftArmor.find { it.id == selectedSoftArmorId }
+    }
+    val selectedHardArmor = remember(selectedHardArmorId, availableHardArmor) {
+        availableHardArmor.find { it.id == selectedHardArmorId }
+    }
+
+    val softArmorStats = remember(selectedSoftArmor) {
+        selectedSoftArmor?.let { s ->
+            val traits = s.selectedTraitIds.mapNotNull { tId -> ArmorRepository.ALL_ARMOR_TRAITS.find { it.id == tId } }
+            ArmorRepository.calculateArmorStats(s.armorType ?: ArmorType.SOFT, s.tier, traits)
+        }
+    }
+    val hardArmorStats = remember(selectedHardArmor) {
+        selectedHardArmor?.let { h ->
+            val traits = h.selectedTraitIds.mapNotNull { tId -> ArmorRepository.ALL_ARMOR_TRAITS.find { it.id == tId } }
+            ArmorRepository.calculateArmorStats(h.armorType ?: ArmorType.HARD, h.tier, traits)
+        }
+    }
+
+    val armorElementalDrPool = (softArmorStats?.elementalDrPool ?: 0) + (hardArmorStats?.elementalDrPool ?: 0)
+    val totalElementalDrPool = traitElementalDrPool + armorElementalDrPool
+    val totalAllocatedElementalDr = allocatedElementalDr.values.sum()
+
     // Reset or sanitize attributes when baseline/traits change
-    LaunchedEffect(baselineType, challengeRating, isTinyBody, isMagicalBeast) {
+    LaunchedEffect(baselineType, challengeRating, isZeroMaxStr, isMagicalBeast, maxStrVal) {
         if (isAnimal) {
             val updated = attributesMap.toMutableMap()
-            updated[AttributeKey.STR] = if (isTinyBody) 0 else maxOf(1, updated[AttributeKey.STR] ?: 1)
+            updated[AttributeKey.STR] = if (isZeroMaxStr) 0 else minOf(maxStrVal, maxOf(1, updated[AttributeKey.STR] ?: 1))
             updated[AttributeKey.INT] = 1
             updated[AttributeKey.POW] = if (isMagicalBeast) 4 else 1
             updated[AttributeKey.IGR] = 10
@@ -171,20 +241,10 @@ fun CreateEncounterDialog(
         }
     }
 
-    // Equipment Assignment States
-    var selectedWeaponId by remember { mutableStateOf<String?>(null) }
-    var selectedSoftArmorId by remember { mutableStateOf<String?>(null) }
-    var selectedHardArmorId by remember { mutableStateOf<String?>(null) }
-    var selectedRuneIds by remember { mutableStateOf<List<String>>(emptyList()) }
-
     // Dropdown states for equipment selection
     var weaponDropdownExpanded by remember { mutableStateOf(false) }
     var softArmorDropdownExpanded by remember { mutableStateOf(false) }
     var hardArmorDropdownExpanded by remember { mutableStateOf(false) }
-
-    val availableTraits = remember(baselineType) {
-        EncounterRepository.getTraitsForBaseline(baselineType)
-    }
 
     val totalTraitPointsSpent = remember(selectedTraitsMap, availableTraits) {
         selectedTraitsMap.entries.sumOf { (tId, count) ->
@@ -199,23 +259,6 @@ fun CreateEncounterDialog(
     val bodySpent = (attributesMap[AttributeKey.STR] ?: 0) + (attributesMap[AttributeKey.AGI] ?: 0) + (attributesMap[AttributeKey.VIT] ?: 0)
     val mindSpent = 1 + (attributesMap[AttributeKey.WIL] ?: 1)
     val spiritSpent = (attributesMap[AttributeKey.CHA] ?: 1) + (attributesMap[AttributeKey.RES] ?: 1)
-
-    // Equipment Filtering
-    val availableWeapons = remember(gmInventory) {
-        gmInventory.filter { it.category == ItemCategory.WEAPONS }
-    }
-
-    val availableSoftArmor = remember(gmInventory) {
-        gmInventory.filter { it.category == ItemCategory.ARMOR_SHIELDS && it.armorType == ArmorType.SOFT }
-    }
-
-    val availableHardArmor = remember(gmInventory) {
-        gmInventory.filter { it.category == ItemCategory.ARMOR_SHIELDS && it.armorType == ArmorType.HARD }
-    }
-
-    val availableRunes = remember(gmMagicObjects) {
-        gmMagicObjects.filter { it.type == MagicType.RUNE }
-    }
 
     // Allowed Animal Skills
     val allowedAnimalSkills = remember(isMagicalBeast) {
@@ -294,6 +337,13 @@ fun CreateEncounterDialog(
             }
         }
 
+        // Elemental DR Pool Validation
+        if (totalElementalDrPool > 0 && totalAllocatedElementalDr != totalElementalDrPool) {
+            Toast.makeText(context, "All $totalElementalDrPool Elemental DR pool points must be allocated before saving! (Currently: $totalAllocatedElementalDr)", Toast.LENGTH_LONG).show()
+            selectedTabIndex = 3
+            return
+        }
+
         // Build selected trait IDs list
         val traitIdsList = mutableListOf<String>()
         selectedTraitsMap.forEach { (tId, count) ->
@@ -358,7 +408,8 @@ fun CreateEncounterDialog(
             assignedWeaponId = if (baselineType != EncounterBaselineType.ANIMAL) selectedWeaponId else null,
             assignedSoftArmorId = if (baselineType == EncounterBaselineType.PERSON) selectedSoftArmorId else null,
             assignedHardArmorId = if (baselineType == EncounterBaselineType.PERSON) selectedHardArmorId else null,
-            assignedRuneIds = if (baselineType == EncounterBaselineType.CONSTRUCT) selectedRuneIds.take(emptyRuneSlots) else emptyList()
+            assignedRuneIds = if (baselineType == EncounterBaselineType.CONSTRUCT) selectedRuneIds.take(emptyRuneSlots) else emptyList(),
+            allocatedElementalDr = allocatedElementalDr
         )
 
         onCreateEncounter(profile)
@@ -632,6 +683,9 @@ fun CreateEncounterDialog(
                                                                         val updated = selectedTraitsMap.toMutableMap()
                                                                         if (checked) {
                                                                             if (totalTraitPointsSpent + trait.cost <= traitBudget) {
+                                                                                if (trait.isSize) {
+                                                                                    availableTraits.filter { it.isSize }.forEach { updated.remove(it.id) }
+                                                                                }
                                                                                 updated[trait.id] = 1
                                                                             }
                                                                         } else {
@@ -685,7 +739,7 @@ fun CreateEncounterDialog(
                                         Spacer(modifier = Modifier.height(4.dp))
                                         Text("Body (STR, AGI, VIT): $bodySpent / $bodyBudget pts", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = if (bodySpent == bodyBudget) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
                                         Text("Mind (WIL; INT fixed at 1): $mindSpent / $mindBudget pts", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = if (mindSpent == mindBudget) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
-                                        Text("Spirit (CHA, RES; POW fixed): $spiritSpent / $spiritBudget pts", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = if (spiritSpent == spiritBudget) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                                        Text("Spirit (CHA, RES): $spiritSpent / $spiritBudget pts", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = if (spiritSpent == spiritBudget) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
                                     }
                                 }
                             } else if (isConstruct) {
@@ -784,16 +838,16 @@ fun CreateEncounterDialog(
                                     }
                                     HorizontalDivider()
                                 } else {
-                                    val curLvl = attributesMap[key] ?: (if (key == AttributeKey.STR && isTinyBody) 0 else 1)
+                                    val curLvl = attributesMap[key] ?: (if (key == AttributeKey.STR && isZeroMaxStr) 0 else 1)
 
                                     val isFixedKey = isAnimal && (
                                         key == AttributeKey.INT ||
                                         key == AttributeKey.POW ||
-                                        (key == AttributeKey.STR && isTinyBody)
+                                        (key == AttributeKey.STR && isZeroMaxStr)
                                     )
 
-                                    val minLvl = if (isAnimal && key == AttributeKey.STR && isTinyBody) 0 else 1
-                                    val maxLvl = if (isNpc) npcConfig.maxAttributeLevel else if (isAnimal && key == AttributeKey.STR && isTinyBody) 0 else 13
+                                    val minLvl = if (isAnimal && key == AttributeKey.STR && isZeroMaxStr) 0 else 1
+                                    val maxLvl = if (key == AttributeKey.STR && isAnimal) maxStrVal else if (isNpc) npcConfig.maxAttributeLevel else 13
 
                                     Row(
                                         modifier = Modifier
@@ -809,9 +863,11 @@ fun CreateEncounterDialog(
                                             )
                                             if (isFixedKey) {
                                                 Text(
-                                                    text = if (key == AttributeKey.STR) "Fixed at 0 (Reduced Body Trait)"
-                                                    else if (key == AttributeKey.POW && isMagicalBeast) "Fixed at 4 (Magical Beast Trait)"
-                                                    else "Fixed at 1 for Animals",
+                                                    text = when (key) {
+                                                        AttributeKey.STR -> "Fixed at 0 (Swarm)"
+                                                        AttributeKey.POW if isMagicalBeast -> "Fixed at 4 (Magical)"
+                                                        else -> "Fixed at 1 for Animals"
+                                                    },
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = MaterialTheme.colorScheme.outline
                                                 )
@@ -1236,8 +1292,104 @@ fun CreateEncounterDialog(
                             }
                         }
 
-                        // TAB 3: EQUIPMENT / RUNES
+                        // TAB 3: EQUIPMENT / RUNES & ELEMENTAL DR POOL
                         3 -> {
+                            // ELEMENTAL DR POOL ALLOCATION (If traits or armor grant elemental DR pool)
+                            if (totalElementalDrPool > 0) {
+                                Card(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 16.dp),
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+                                ) {
+                                    Column(modifier = Modifier.padding(14.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                text = "Allocate Elemental DR Pool",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            Text(
+                                                text = "$totalAllocatedElementalDr / $totalElementalDrPool",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (totalAllocatedElementalDr == totalElementalDrPool) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = "Distribute elemental damage reduction points across elements.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Spacer(modifier = Modifier.height(10.dp))
+
+                                        val elementTypes = listOf(
+                                            "fire" to "Fire DR",
+                                            "ice" to "Ice DR",
+                                            "electric" to "Electric DR",
+                                            "light" to "Light DR",
+                                            "shadow" to "Shadow DR"
+                                        )
+
+                                        elementTypes.forEach { (elemKey, label) ->
+                                            val currentAllocated = allocatedElementalDr[elemKey] ?: 0
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(vertical = 4.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = label,
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+
+                                                IconButton(
+                                                    onClick = {
+                                                        if (currentAllocated > 0) {
+                                                            val updated = allocatedElementalDr.toMutableMap()
+                                                            if (currentAllocated == 1) updated.remove(elemKey)
+                                                            else updated[elemKey] = currentAllocated - 1
+                                                            allocatedElementalDr = updated
+                                                        }
+                                                    },
+                                                    enabled = currentAllocated > 0,
+                                                    modifier = Modifier.size(28.dp)
+                                                ) {
+                                                    Icon(Icons.Default.Remove, contentDescription = "Decrease", modifier = Modifier.size(14.dp))
+                                                }
+
+                                                Text(
+                                                    text = "$currentAllocated",
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.padding(horizontal = 8.dp)
+                                                )
+
+                                                IconButton(
+                                                    onClick = {
+                                                        if (totalAllocatedElementalDr < totalElementalDrPool) {
+                                                            val updated = allocatedElementalDr.toMutableMap()
+                                                            updated[elemKey] = currentAllocated + 1
+                                                            allocatedElementalDr = updated
+                                                        }
+                                                    },
+                                                    enabled = totalAllocatedElementalDr < totalElementalDrPool,
+                                                    modifier = Modifier.size(28.dp)
+                                                ) {
+                                                    Icon(Icons.Default.Add, contentDescription = "Increase", modifier = Modifier.size(14.dp))
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
                             if (baselineType == EncounterBaselineType.ANIMAL) {
                                 Card(
                                     modifier = Modifier.fillMaxWidth(),

@@ -14,6 +14,7 @@ data class EncounterProfile(
     val assignedSoftArmorId: String? = null,
     val assignedHardArmorId: String? = null,
     val assignedRuneIds: List<String> = emptyList(),
+    val allocatedElementalDr: Map<String, Int> = emptyMap(),
     val userComment: String = "",
     val createdAt: Long = System.currentTimeMillis()
 )

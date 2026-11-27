@@ -3,6 +3,7 @@ package com.example.shroudedcompanion.util
 import android.content.Context
 import android.net.Uri
 import com.example.shroudedcompanion.data.model.AnimalRules
+import com.example.shroudedcompanion.data.model.ArmorType
 import com.example.shroudedcompanion.data.model.AttributeKey
 import com.example.shroudedcompanion.data.model.BatterySize
 import com.example.shroudedcompanion.data.model.CharacterProfile
@@ -15,6 +16,7 @@ import com.example.shroudedcompanion.data.model.MagicObject
 import com.example.shroudedcompanion.data.model.MagicType
 import com.example.shroudedcompanion.data.model.WeaponSize
 import com.example.shroudedcompanion.data.model.WeaponType
+import com.example.shroudedcompanion.data.repository.ArmorRepository
 import com.example.shroudedcompanion.data.repository.BatteryRepository
 import com.example.shroudedcompanion.data.repository.EncounterRepository
 import com.example.shroudedcompanion.data.repository.MagicRepository
@@ -165,15 +167,17 @@ object PdfExportManager {
         item: InventoryItem,
         outputUri: Uri,
         character: CharacterProfile? = null,
+        gmInventory: List<InventoryItem> = emptyList(),
         gmMagicObjects: List<MagicObject> = emptyList()
     ) {
-        val fieldMap = buildWeaponFieldMap(item, character, gmMagicObjects)
+        val fieldMap = buildWeaponFieldMap(item, character, gmInventory, gmMagicObjects)
         exportPdf(context, "weapon_card.pdf", fieldMap, outputUri)
     }
 
     fun buildWeaponFieldMap(
         item: InventoryItem,
         character: CharacterProfile? = null,
+        gmInventory: List<InventoryItem> = emptyList(),
         gmMagicObjects: List<MagicObject> = emptyList()
     ): Map<String, String> {
         val selectedTraits = item.selectedTraitIds.mapNotNull { tId -> WeaponsRepository.ALL_WEAPON_TRAITS.find { it.id == tId } }
@@ -198,7 +202,7 @@ object PdfExportManager {
 
         val availableRunes = character?.magicObjects ?: gmMagicObjects
         val installedRunes = availableRunes.filter { it.type == MagicType.RUNE && (it.attachedItemId == item.id || item.installedRuneIds.contains(it.id)) }
-        val allInventory = character?.inventory ?: emptyList()
+        val allInventory = character?.inventory ?: gmInventory
         val installedBatteries = allInventory.filter { it.category == ItemCategory.BATTERIES && (it.attachedItemId == item.id || item.installedBatteryIds.contains(it.id)) }
 
         // Attack Calculation
@@ -210,7 +214,7 @@ object PdfExportManager {
             val attrBonus = if (trainedPerks.contains("unarmed5b") && str > agi) str else agi
             skillLvl + attrBonus
         }
-        val atkDisplay = if (atkVal > 0) "+$atkVal" else "$atkVal"
+        val atkDisplay = if (atkVal == 0) "" else "$atkVal"
 
         // Damage Calculation
         val baseDmg = weaponStats?.damage ?: 0
@@ -364,6 +368,7 @@ object PdfExportManager {
         val cha = encounter.attributes.currentValues[AttributeKey.CHA] ?: encounter.attributes.rawLevels[AttributeKey.CHA] ?: (if (isConstruct) 0 else 1)
         val res = encounter.attributes.currentValues[AttributeKey.RES] ?: encounter.attributes.rawLevels[AttributeKey.RES] ?: (if (isConstruct) 0 else 1)
         val pow = encounter.attributes.currentValues[AttributeKey.POW] ?: encounter.attributes.rawLevels[AttributeKey.POW] ?: (if (isConstruct) 0 else 1)
+        val igr = encounter.attributes.currentValues[AttributeKey.IGR] ?: encounter.attributes.rawLevels[AttributeKey.IGR] ?: (if (isConstruct) 0 else 1)
 
         val traitCounts = encounter.selectedTraitIds.groupingBy { it }.eachCount()
         val resolvedTraits = traitCounts.mapNotNull { (tId, count) ->
@@ -374,20 +379,91 @@ object PdfExportManager {
         }
         val traitsSummary = if (resolvedTraits.isNotEmpty()) resolvedTraits.joinToString(", ") else "None"
 
-        val assignedWeapon = encounter.assignedWeaponId?.let { id -> gmInventory.find { it.id == id } }
-        val weaponName = assignedWeapon?.name ?: "Unarmed"
-
+        // Armor DR Calculation (lifted directly from assigned GM inventory items)
         val assignedSoft = encounter.assignedSoftArmorId?.let { id -> gmInventory.find { it.id == id } }
         val assignedHard = encounter.assignedHardArmorId?.let { id -> gmInventory.find { it.id == id } }
-        val armorNames = listOfNotNull(assignedSoft?.name, assignedHard?.name)
-        val armorSummary = if (armorNames.isNotEmpty()) armorNames.joinToString(", ") else "Unarmored"
 
-        val assignedRunes = encounter.assignedRuneIds.mapNotNull { id -> gmMagicObjects.find { it.id == id } }
-        val runesSummary = if (assignedRunes.isNotEmpty()) assignedRunes.joinToString(", ") { it.name } else "None"
+        val armorDrPhysical = (assignedSoft?.damageReduction?.physical ?: 0) + (assignedHard?.damageReduction?.physical ?: 0)
+        val armorDrFire = (assignedSoft?.damageReduction?.fire ?: 0) + (assignedHard?.damageReduction?.fire ?: 0)
+        val armorDrIce = (assignedSoft?.damageReduction?.ice ?: 0) + (assignedHard?.damageReduction?.ice ?: 0)
+        val armorDrElectric = (assignedSoft?.damageReduction?.electric ?: 0) + (assignedHard?.damageReduction?.electric ?: 0)
+        val armorDrLight = (assignedSoft?.damageReduction?.light ?: 0) + (assignedHard?.damageReduction?.light ?: 0)
+        val armorDrShadow = (assignedSoft?.damageReduction?.shadow ?: 0) + (assignedHard?.damageReduction?.shadow ?: 0)
+        val armorDrUniversal = (assignedSoft?.damageReduction?.universal ?: 0) + (assignedHard?.damageReduction?.universal ?: 0)
 
-        val traitHpBonus = traitCounts.entries.sumOf { (tId, count) ->
-            (EncounterRepository.ALL_ENCOUNTER_TRAITS.find { it.id == tId }?.hpBonus ?: 0) * count
+        // Trait DR Calculation (for Creatures & Constructs)
+        val selectedTraitsList = encounter.selectedTraitIds.mapNotNull { tId ->
+            EncounterRepository.ALL_ENCOUNTER_TRAITS.find { it.id == tId }
         }
+        val traitDrPhysical = selectedTraitsList.sumOf { it.damageReduction.physical + it.physDrPerRating * (encounter.challengeRating.ordinal + 1) }
+        val traitDrFire = selectedTraitsList.sumOf { it.damageReduction.fire }
+        val traitDrIce = selectedTraitsList.sumOf { it.damageReduction.ice }
+        val traitDrElectric = selectedTraitsList.sumOf { it.damageReduction.electric }
+        val traitDrLight = selectedTraitsList.sumOf { it.damageReduction.light }
+        val traitDrShadow = selectedTraitsList.sumOf { it.damageReduction.shadow }
+        val traitDrUniversal = selectedTraitsList.sumOf { it.damageReduction.universal }
+
+        val hasEnd5b = encounter.skills.getSkillState("end").selectedPerkIds.contains("end5b")
+        val hasEnd10b = encounter.skills.getSkillState("end").selectedPerkIds.contains("end10b")
+
+        val totalDrPhysical = armorDrPhysical + traitDrPhysical
+        val totalDrFire = armorDrFire + (encounter.allocatedElementalDr["fire"] ?: 0) + traitDrFire
+        val totalDrIce = armorDrIce + (encounter.allocatedElementalDr["ice"] ?: 0) + traitDrIce
+        val totalDrElectric = armorDrElectric + (encounter.allocatedElementalDr["electric"] ?: 0) + traitDrElectric
+        val totalDrLight = armorDrLight + (encounter.allocatedElementalDr["light"] ?: 0) + traitDrLight
+        val totalDrShadow = armorDrShadow + (encounter.allocatedElementalDr["shadow"] ?: 0) + traitDrShadow
+        val totalDrUniversal = armorDrUniversal + traitDrUniversal + (if (hasEnd5b) 1 else 0) + (if (hasEnd10b) 1 else 0)
+
+        // Weapon & Attack Calculation
+        val assignedWeapon = encounter.assignedWeaponId?.let { id -> gmInventory.find { it.id == id } }
+
+        val atkDisplay: String
+        val dmgDisplay: String
+
+        if (assignedWeapon != null) {
+            val wSelectedTraits = assignedWeapon.selectedTraitIds.mapNotNull { tId -> WeaponsRepository.ALL_WEAPON_TRAITS.find { it.id == tId } }
+            val wStats = if (assignedWeapon.weaponType != null && assignedWeapon.weaponSize != null) {
+                WeaponsRepository.calculateWeaponStats(
+                    type = assignedWeapon.weaponType,
+                    size = assignedWeapon.weaponSize,
+                    damageType = assignedWeapon.weaponDamageType,
+                    tier = assignedWeapon.tier,
+                    selectedTraits = wSelectedTraits
+                )
+            } else null
+
+            val weaponRunes = gmMagicObjects.filter { rune ->
+                rune.type == MagicType.RUNE && (rune.attachedItemId == assignedWeapon.id || assignedWeapon.installedRuneIds.contains(rune.id))
+            }
+            val weaponRuneDmg = weaponRunes.sumOf { rune ->
+                val gDef = MagicRepository.ALL_MAGIC_FRAMES.flatMap { f -> f.glyphs }.find { g -> g.id == rune.glyphId && g.damageType != null }
+                if (gDef != null) rune.potency else 0
+            }
+
+            val wSkillId = assignedWeapon.associatedSkillId ?: wStats?.associatedSkillId ?: ""
+            val wSkillLvl = encounter.skills.getSkillState(wSkillId).level
+            val isMagicWeapon = assignedWeapon.weaponType == WeaponType.MAGIC
+            val wAtk = if (isMagicWeapon) wSkillLvl + pow else wSkillLvl + maxOf(str, agi)
+
+            val meleeBonus = if (assignedWeapon.weaponType == WeaponType.MELEE || assignedWeapon.weaponType == WeaponType.UNARMED) str / 2 else 0
+            val baseDmg = (wStats?.damage ?: 0) + meleeBonus
+            val totalWDmg = baseDmg + weaponRuneDmg
+
+            atkDisplay = if (wAtk >= 0) "+$wAtk" else "$wAtk"
+            dmgDisplay = totalWDmg.toString()
+        } else {
+            val unarmedSkillLevel = encounter.skills.getSkillState("unarmed").level
+            val isAgileStrike = selectedTraitsList.any { it.isAgileStrike }
+            val naturalDmgBonus = selectedTraitsList.sumOf { it.naturalDmgBonus }
+            val ratingBaseDmg = if (isAnimal) animalConfig.baseUnarmedDmg else 0
+            val unarmedAtk = unarmedSkillLevel + maxOf(str, agi)
+            val unarmedDmg = (if (isAgileStrike) agi / 2 else str / 2) + ratingBaseDmg + naturalDmgBonus
+
+            atkDisplay = unarmedAtk.toString()
+            dmgDisplay = unarmedDmg.toString()
+        }
+
+        val traitHpBonus = selectedTraitsList.sumOf { it.hpBonus + it.hpBonusPerRating * (encounter.challengeRating.ordinal + 1) }
 
         val enduranceLvl = encounter.skills.getSkillState("end").level
         val concLvl = encounter.skills.getSkillState("conc").level
@@ -396,13 +472,11 @@ object PdfExportManager {
         val percLvl = encounter.skills.getSkillState("perc").level
         val tacticsLvl = encounter.skills.getSkillState("tactics").level
         val hasEmpathy5b = encounter.skills.getSkillState("empathy").selectedPerkIds.contains("empathy5b")
-        val hasEnd5b = encounter.skills.getSkillState("end").selectedPerkIds.contains("end5b")
-        val hasEnd10b = encounter.skills.getSkillState("end").selectedPerkIds.contains("end10b")
 
         val maxHp = if (isConstruct) {
             vit * 3 + traitHpBonus
         } else if (isAnimal) {
-            vit + wil + res + animalConfig.baseHp + traitHpBonus + (if (hasEnd5b) enduranceLvl else 0) + (if (hasEnd10b) vit else 0)
+            vit + wil + res + animalConfig.baseHp + traitHpBonus + (if (selectedTraitsList.any { it.isDoubleVit }) vit else 0)
         } else {
             vit + wil + res + (if (hasEnd5b) enduranceLvl else 0) + (if (hasEnd10b) vit else 0)
         }
@@ -435,32 +509,47 @@ object PdfExportManager {
         } else emptyList()
         val perksSummary = if (npcPerksList.isNotEmpty()) npcPerksList.joinToString(", ") else "None"
 
+        val assignedRunes = encounter.assignedRuneIds.mapNotNull { id -> gmMagicObjects.find { it.id == id } }
+        val runesNamesList = if (assignedRunes.isNotEmpty()) assignedRunes.joinToString(", ") { it.name } else ""
+        val traitsAndRunesDisplay = if (isConstruct && runesNamesList.isNotBlank()) {
+            val traitsPart = if (traitsSummary != "None") traitsSummary else ""
+            if (traitsPart.isNotBlank()) "$traitsPart\n\nRunes:\n$runesNamesList" else "Runes:\n$runesNamesList"
+        } else {
+            traitsSummary
+        }
+
         return mapOf(
-            "encounter_name" to encounter.name,
-            "encounter_baseline" to encounter.baselineType.displayName,
-            "encounter_rating" to encounter.challengeRating.displayName,
-            "encounter_hp" to maxHp.toString(),
-            "encounter_cas" to cas.toString(),
-            "encounter_mas" to mas.toString(),
-            "encounter_init" to initiative.toString(),
-            "encounter_br" to br.toString(),
-            "encounter_mr" to mr.toString(),
-            "encounter_sr" to sr.toString(),
-            "encounter_er" to er.toString(),
-            "encounter_str" to str.toString(),
-            "encounter_agi" to agi.toString(),
-            "encounter_vit" to vit.toString(),
-            "encounter_int" to intVal.toString(),
-            "encounter_wil" to wil.toString(),
-            "encounter_cha" to cha.toString(),
-            "encounter_res" to res.toString(),
-            "encounter_pow" to pow.toString(),
-            "encounter_traits" to if (isNpc) perksSummary else traitsSummary,
-            "encounter_skills" to skillsSummary,
-            "encounter_weapon" to weaponName,
-            "encounter_armor" to armorSummary,
-            "encounter_runes" to runesSummary,
-            "encounter_notes" to encounter.userComment
+            "enc_name" to encounter.name,
+            "enc_rank" to "${encounter.challengeRating.displayName} ${encounter.baselineType.displayName}",
+            "enc_hp" to maxHp.toString(),
+            "enc_str" to str.toString(),
+            "enc_agi" to agi.toString(),
+            "enc_vit" to vit.toString(),
+            "enc_int" to intVal.toString(),
+            "enc_wil" to wil.toString(),
+            "enc_cha" to cha.toString(),
+            "enc_res" to res.toString(),
+            "enc_pow" to pow.toString(),
+            "enc_igr" to igr.toString(),
+            "enc_mp" to (pow * igr).toString(),
+            "enc_init" to initiative.toString(),
+            "enc_ca" to cas.toString(),
+            "enc_ma" to mas.toString(),
+            "enc_br" to br.toString(),
+            "enc_mr" to mr.toString(),
+            "enc_sr" to sr.toString(),
+            "enc_er" to er.toString(),
+            "enc_atk" to atkDisplay,
+            "enc_dmg" to dmgDisplay,
+            "enc_dr_phy" to if (totalDrPhysical > 0) totalDrPhysical.toString() else "",
+            "enc_dr_fire" to if (totalDrFire > 0) totalDrFire.toString() else "",
+            "enc_dr_ice" to if (totalDrIce > 0) totalDrIce.toString() else "",
+            "enc_dr_ele" to if (totalDrElectric > 0) totalDrElectric.toString() else "",
+            "enc_dr_lig" to if (totalDrLight > 0) totalDrLight.toString() else "",
+            "enc_dr_sha" to if (totalDrShadow > 0) totalDrShadow.toString() else "",
+            "enc_dr_uni" to if (totalDrUniversal > 0) totalDrUniversal.toString() else "",
+            "enc_skills" to skillsSummary,
+            "enc_perks" to if (isNpc) perksSummary else traitsAndRunesDisplay
         )
     }
 

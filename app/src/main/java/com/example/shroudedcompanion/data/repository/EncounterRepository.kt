@@ -13,6 +13,7 @@ import com.example.shroudedcompanion.data.model.EncounterProfile
 import com.example.shroudedcompanion.data.model.EncounterTrait
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.Int
 
 class EncounterRepository(context: Context) {
     private val prefs: SharedPreferences =
@@ -27,86 +28,194 @@ class EncounterRepository(context: Context) {
         // =========================================================================
         val ALL_ANIMAL_TRAITS = listOf(
             EncounterTrait(
-                id = "anim_thick_hide",
-                name = "Thick Hide",
-                description = "Grants +2 Physical Damage Reduction.",
+                id = "anim_small",
+                name = "Small",
+                description = "Max Strength is 5. The animal gains 1 Advantage on attack and defense rolls. The animal can only move 3 meters per Move action.",
+                maxStrength = 5,
                 cost = 1,
                 allowMultiple = false,
                 applicableBaselines = listOf(EncounterBaselineType.ANIMAL),
-                damageReduction = DamageReduction(physical = 2)
+                isSize = true
             ),
             EncounterTrait(
-                id = "anim_agile_strike",
-                name = "Agile Strike",
-                description = "Adds AGI/2 to unarmed attack damage instead of STR/2.",
+                id = "anim_tiny",
+                name = "Tiny",
+                description = "Max Strength is 2. The animal gains 2 Advantages on all rolls using Agility, and 1 additional CA. The animal can only move 1 meter per Move action.",
+                maxStrength = 2,
                 cost = 1,
                 allowMultiple = false,
-                applicableBaselines = listOf(EncounterBaselineType.ANIMAL)
+                applicableBaselines = listOf(EncounterBaselineType.ANIMAL),
+                isSize = true
             ),
             EncounterTrait(
-                id = "anim_tiny_body",
-                name = "Reduced Body",
-                description = "Halves Body attribute points and reduces maximum Strength to 0 (allowing STR = 0).",
-                cost = 1,
-                allowMultiple = false,
-                applicableBaselines = listOf(EncounterBaselineType.ANIMAL)
-            ),
-            EncounterTrait(
-                id = "anim_magical_beast",
-                name = "Magical Beast",
-                description = "Increases POW to 4 and allows selecting 1 non-spellcraft Magic skill.",
+                id = "anim_large",
+                name = "Large",
+                description = "The animal gains 1 Universal DR, 3 natural weapon damage, and its Vitality is doubled when calculating HP, but it has 1 Disadvantage on Defense rolls, and 1 more Disadvantage against ranged attacks. Its max strength increases to 16 and it can move 6 meters per Move action. The animal is large enough to ride on.",
+                maxStrength = 16,
+                isDoubleVit = true,
+                damageReduction = DamageReduction(universal = 1),
+                naturalDmgBonus = 3,
                 cost = 2,
                 allowMultiple = false,
-                applicableBaselines = listOf(EncounterBaselineType.ANIMAL)
+                applicableBaselines = listOf(EncounterBaselineType.ANIMAL),
+                isSize = true
             ),
             EncounterTrait(
-                id = "anim_feral_vigor",
-                name = "Feral Vigor",
-                description = "Increases vitality and health (+5 HP).",
+                id = "armored",
+                name = "Armored",
+                description = "The animal gains Physical DR equal to its Threat level per application of this trait.",
+                cost = 1,
+                allowMultiple = true,
+                applicableBaselines = listOf(EncounterBaselineType.ANIMAL, EncounterBaselineType.CONSTRUCT),
+                physDrPerRating = 1
+            ),
+            EncounterTrait(
+                id = "anim_resistant",
+                name = "Resistant",
+                description = "The animal gains DR equal to 2× its Threat level against electric, fire, ice, light or shadow damage per application of this trait. This number can be split among the different damage types.",
                 cost = 1,
                 allowMultiple = true,
                 applicableBaselines = listOf(EncounterBaselineType.ANIMAL),
-                hpBonus = 5
+                elementalDrPoolPerRating = 2
             ),
             EncounterTrait(
-                id = "anim_apex_predator",
-                name = "Apex Predator",
-                description = "Grants superior physical prowess (+10 HP, +2 Physical DR).",
+                id = "anim_tough",
+                name = "Tough",
+                description = "The animal gains additional HP equal to 2× its Threat level.",
+                cost = 1,
+                allowMultiple = true,
+                applicableBaselines = listOf(EncounterBaselineType.ANIMAL),
+                hpBonusPerRating = 2
+            ),
+            EncounterTrait(
+                id = "anim_pack",
+                name = "Pack",
+                description = "The animal lives in a group. When multiple animals of the same species (regardless of their gameplay-relevant Threat level) with this trait are fighting together, they all gain +1 CA.",
+                cost = 2,
+                allowMultiple = false,
+                applicableBaselines = listOf(EncounterBaselineType.ANIMAL)
+            ),
+            EncounterTrait(
+                id = "anim_swarm",
+                name = "Swarm",
+                description = "The “animal” is a small swarm of insects, snakes, rats, bats, or other tiny animals. Reduce total Body attributes by half the base amount; its Strength must be 0. It is immune to physical damage and all conditions, but takes 1.5x damage from any attack with an area. It can enter spaces that are already occupied, and deal its unmodified natural weapon damage to anything it shares a space with. Its damage bypasses non-magical DR except Universal.",
                 cost = 2,
                 allowMultiple = false,
                 applicableBaselines = listOf(EncounterBaselineType.ANIMAL),
-                hpBonus = 10,
-                damageReduction = DamageReduction(physical = 2)
+                maxStrength = 0,
+                isSize = true
             ),
             EncounterTrait(
-                id = "anim_elemental_insulation",
-                name = "Elemental Hide",
-                description = "Grants +2 Fire and +2 Ice Damage Reduction.",
+                id = "anim_large_swarm",
+                name = "Large Swarm",
+                description = "The “animal” is a large swarm of insects, snakes, rats, bats, or other tiny animals that occupies a 2×2 m area and can attack multiple targets at once. Reduce total Body attributes by half the base amount; its Strength must be 0. It is immune to physical damage and all conditions, but takes 2x damage from any attack with an area. It can enter spaces that are already occupied, and deal its unmodified natural weapon damage to anything it shares a space with. Its damage bypasses non-magical DR except Universal.",
+                cost = 3,
+                allowMultiple = false,
+                applicableBaselines = listOf(EncounterBaselineType.ANIMAL),
+                maxStrength = 0,
+                isSize = true
+            ),
+            EncounterTrait(
+                id = "anim_flying",
+                name = "Flying",
+                description = "The animal can use its Move action to move in the air. When doing so, it can move 8 meters per Move action.",
+                cost = 1,
+                allowMultiple = false,
+                applicableBaselines = listOf(EncounterBaselineType.ANIMAL)
+            ),
+            EncounterTrait(
+                id = "anim_aquatic",
+                name = "Aquatic",
+                description = "The animal lives in water. It can move freely in water, but suffocates on land.",
+                cost = 1,
+                allowMultiple = false,
+                applicableBaselines = listOf(EncounterBaselineType.ANIMAL)
+            ),
+            EncounterTrait(
+                id = "anim_amphibious",
+                name = "Amphibious",
+                description = "The animal can move and breathe both underwater and on land.",
+                cost = 2,
+                allowMultiple = false,
+                applicableBaselines = listOf(EncounterBaselineType.ANIMAL)
+            ),
+            EncounterTrait(
+                id = "anim_burrow",
+                name = "Burrowing",
+                description = "The animal can move through soft ground at half speed.",
+                cost = 2,
+                allowMultiple = false,
+                applicableBaselines = listOf(EncounterBaselineType.ANIMAL)
+            ),
+            EncounterTrait(
+                id = "anim_agile",
+                name = "Agile",
+                description = "Adds AGI/2 to unarmed attack damage instead of STR/2.",
                 cost = 1,
                 allowMultiple = false,
                 applicableBaselines = listOf(EncounterBaselineType.ANIMAL),
-                damageReduction = DamageReduction(fire = 2, ice = 2)
+                isAgileStrike = true
+            ),
+            EncounterTrait(
+                id = "anim_mimic",
+                name = "Mimicry",
+                description = "The animal can mimic speech or other sounds. It gains 1 Advantage to all Charisma-based skill checks. Animals with this trait and an INT of at least 2 are able to speak with a limited vocabulary.",
+                cost = 1,
+                allowMultiple = false,
+                applicableBaselines = listOf(EncounterBaselineType.ANIMAL)
+            ),
+            EncounterTrait(
+                id = "anim_magical",
+                name = "Magical",
+                description = "The animal’s POW becomes 4, and one of its skills can be a Scientific Magic skill. They are able to use one Glyph from that skill, with no Spellcraft modifiers.",
+                cost = 3,
+                allowMultiple = false,
+                applicableBaselines = listOf(EncounterBaselineType.ANIMAL),
+                isMagicalBeast = true
+            ),
+            EncounterTrait(
+                id = "anim_trained",
+                name = "Trained",
+                description = "One skill increases by 2, up to a maximum of 10.",
+                cost = 1,
+                allowMultiple = true,
+                applicableBaselines = listOf(EncounterBaselineType.ANIMAL)
+            ),
+            EncounterTrait(
+                id = "anim_nw",
+                name = "Natural Weapons",
+                description = "The animal has natural weapons such as claws, fangs, spikes, tusks, or similar. Once per turn when they Attack, they can add their full STR to the damage of this weapon. If taken multiple times, they can use this feature more times per turn.",
+                cost = 1,
+                allowMultiple = true,
+                applicableBaselines = listOf(EncounterBaselineType.ANIMAL)
+            ),
+            EncounterTrait(
+                id = "anim_char",
+                name = "Charging",
+                description = "The animal can use a Charge attack once per round, similar to the Destroyer Stance special maneuver. When they use this action, they can attack after finishing a Move action.",
+                cost = 1,
+                allowMultiple = false,
+                applicableBaselines = listOf(EncounterBaselineType.ANIMAL)
+            ),
+            EncounterTrait(
+                id = "anim_venom",
+                name = "Venomous",
+                description = "Attacks cause one type of level 1 Poisoned status with a potency of 3. If taken multiple times, severity or potency increases.",
+                cost = 1,
+                allowMultiple = true,
+                applicableBaselines = listOf(EncounterBaselineType.ANIMAL)
             )
         )
 
         val ALL_CONSTRUCT_TRAITS = listOf(
             EncounterTrait(
-                id = "const_reinforced_chassis",
-                name = "Reinforced Chassis",
-                description = "Armor plating grants +3 Physical Damage Reduction.",
+                id = "const_resistant",
+                name = "Resistant",
+                description = "The construct gains 1 non-magical DR against electric, fire, ice, light AND shadow damage per application of this trait.",
                 cost = 1,
                 allowMultiple = false,
                 applicableBaselines = listOf(EncounterBaselineType.CONSTRUCT),
-                damageReduction = DamageReduction(physical = 3)
-            ),
-            EncounterTrait(
-                id = "const_elemental_insulation",
-                name = "Elemental Insulation",
-                description = "Grants +2 Fire and +2 Ice Damage Reduction.",
-                cost = 1,
-                allowMultiple = false,
-                applicableBaselines = listOf(EncounterBaselineType.CONSTRUCT),
-                damageReduction = DamageReduction(fire = 2, ice = 2)
+                damageReduction = DamageReduction(fire = 1, ice = 1, electric = 1, light = 1, shadow = 1)
             ),
             EncounterTrait(
                 id = "const_overclocked_core",
@@ -150,6 +259,14 @@ class EncounterRepository(context: Context) {
                     }
                 }
 
+                val elemDrObj = obj.optJSONObject("allocatedElementalDr")
+                val elemDrMap = mutableMapOf<String, Int>()
+                if (elemDrObj != null) {
+                    for (k in elemDrObj.keys()) {
+                        elemDrMap[k] = elemDrObj.getInt(k)
+                    }
+                }
+
                 val attrObj = obj.optJSONObject("attributes")
                 val attributes = if (attrObj != null) {
                     val rawMap = mutableMapOf<AttributeKey, Int>()
@@ -184,10 +301,10 @@ class EncounterRepository(context: Context) {
                 val skills = if (skillsObj != null) {
                     val genXp = skillsObj.optInt("generalXp", 0)
                     val skillsMap = mutableMapOf<String, CharacterSkillState>()
-                    val mapJson = skillsObj.optJSONObject("skillsMap")
-                    if (mapJson != null) {
-                        for (skillId in mapJson.keys()) {
-                            val itemObj = mapJson.getJSONObject(skillId)
+                    val mapObj = skillsObj.optJSONObject("skillsMap")
+                    if (mapObj != null) {
+                        for (skillId in mapObj.keys()) {
+                            val itemObj = mapObj.getJSONObject(skillId)
                             val perkArr = itemObj.optJSONArray("selectedPerkIds")
                             val perkSet = mutableSetOf<String>()
                             if (perkArr != null) {
@@ -222,6 +339,7 @@ class EncounterRepository(context: Context) {
                     assignedSoftArmorId = if (obj.has("assignedSoftArmorId") && !obj.isNull("assignedSoftArmorId")) obj.getString("assignedSoftArmorId") else null,
                     assignedHardArmorId = if (obj.has("assignedHardArmorId") && !obj.isNull("assignedHardArmorId")) obj.getString("assignedHardArmorId") else null,
                     assignedRuneIds = runeList,
+                    allocatedElementalDr = elemDrMap,
                     userComment = obj.optString("userComment", ""),
                     createdAt = obj.optLong("createdAt", System.currentTimeMillis())
                 )
@@ -262,6 +380,12 @@ class EncounterRepository(context: Context) {
                 runeArr.put(rId)
             }
 
+            val elemDrJson = JSONObject().apply {
+                for ((elem, valDr) in enc.allocatedElementalDr) {
+                    put(elem, valDr)
+                }
+            }
+
             val attr = enc.attributes
             val rawJson = JSONObject().apply {
                 for ((key, valLevel) in attr.rawLevels) {
@@ -278,27 +402,26 @@ class EncounterRepository(context: Context) {
                 put("currentValues", currentJson)
             }
 
-            val skillsMapJson = JSONObject().apply {
-                for ((skillId, state) in enc.skills.skillsMap) {
-                    val pArr = JSONArray()
-                    for (pId in state.selectedPerkIds) {
-                        pArr.put(pId)
-                    }
-
-                    val sObj = JSONObject().apply {
-                        put("skillId", state.skillId)
-                        put("isSelected", state.isSelected)
-                        put("level", state.level)
-                        put("xp", state.xp)
-                        put("selectedPerkIds", pArr)
-                        put("isPreludeSkill", state.isPreludeSkill)
-                    }
-                    put(skillId, sObj)
+            val skills = enc.skills
+            val mapJson = JSONObject()
+            for ((sId, state) in skills.skillsMap) {
+                val perkArr = JSONArray()
+                for (pId in state.selectedPerkIds) {
+                    perkArr.put(pId)
                 }
+                val stateObj = JSONObject().apply {
+                    put("skillId", state.skillId)
+                    put("isSelected", state.isSelected)
+                    put("level", state.level)
+                    put("xp", state.xp)
+                    put("selectedPerkIds", perkArr)
+                    put("isPreludeSkill", state.isPreludeSkill)
+                }
+                mapJson.put(sId, stateObj)
             }
             val skillsObj = JSONObject().apply {
-                put("generalXp", enc.skills.generalXp)
-                put("skillsMap", skillsMapJson)
+                put("generalXp", skills.generalXp)
+                put("skillsMap", mapJson)
             }
 
             val obj = JSONObject().apply {
@@ -307,12 +430,13 @@ class EncounterRepository(context: Context) {
                 put("baselineType", enc.baselineType.name)
                 put("challengeRating", enc.challengeRating.name)
                 put("selectedTraitIds", traitArr)
+                put("assignedRuneIds", runeArr)
+                put("allocatedElementalDr", elemDrJson)
                 put("attributes", attrObj)
                 put("skills", skillsObj)
-                put("assignedWeaponId", enc.assignedWeaponId ?: JSONObject.NULL)
-                put("assignedSoftArmorId", enc.assignedSoftArmorId ?: JSONObject.NULL)
-                put("assignedHardArmorId", enc.assignedHardArmorId ?: JSONObject.NULL)
-                put("assignedRuneIds", runeArr)
+                put("assignedWeaponId", enc.assignedWeaponId)
+                put("assignedSoftArmorId", enc.assignedSoftArmorId)
+                put("assignedHardArmorId", enc.assignedHardArmorId)
                 put("userComment", enc.userComment)
                 put("createdAt", enc.createdAt)
             }
