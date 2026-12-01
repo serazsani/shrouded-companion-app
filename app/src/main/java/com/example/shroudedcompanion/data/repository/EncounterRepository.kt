@@ -209,6 +209,30 @@ class EncounterRepository(context: Context) {
 
         val ALL_CONSTRUCT_TRAITS = listOf(
             EncounterTrait(
+                id = "const_heavy",
+                name = "Heavy",
+                description = "The construct’s weight increases by 20.",
+                cost = 1,
+                allowMultiple = false,
+                applicableBaselines = listOf(EncounterBaselineType.CONSTRUCT)
+            ),
+            EncounterTrait(
+                id = "const_light",
+                name = "Light",
+                description = "The construct’s weight decreases by 20.",
+                cost = 1,
+                allowMultiple = false,
+                applicableBaselines = listOf(EncounterBaselineType.CONSTRUCT)
+            ),
+            EncounterTrait(
+                id = "const_mini",
+                name = "Miniature",
+                description = "The construct is very small: it’s weight decreases by 35, it gains 1 Advantage on all of its Defense rolls, but it can’t have a Strength rune and it can only house a Large battery.",
+                cost = 2,
+                allowMultiple = false,
+                applicableBaselines = listOf(EncounterBaselineType.CONSTRUCT)
+            ),
+            EncounterTrait(
                 id = "const_resistant",
                 name = "Resistant",
                 description = "The construct gains 1 non-magical DR against electric, fire, ice, light AND shadow damage per application of this trait.",
@@ -218,14 +242,79 @@ class EncounterRepository(context: Context) {
                 damageReduction = DamageReduction(fire = 1, ice = 1, electric = 1, light = 1, shadow = 1)
             ),
             EncounterTrait(
-                id = "const_overclocked_core",
-                name = "Overclocked Core",
-                description = "Heavy power core grants +10 HP.",
+                id = "const_hollow",
+                name = "Hollow casing",
+                description = "The construct can have one additional battery per application of this trait.",
                 cost = 2,
                 allowMultiple = true,
+                applicableBaselines = listOf(EncounterBaselineType.CONSTRUCT)
+            ),
+            EncounterTrait(
+                id = "const_grounded",
+                name = "Grounded",
+                description = "The construct’s runes gain +5 coherence.",
+                cost = 1,
+                allowMultiple = false,
+                applicableBaselines = listOf(EncounterBaselineType.CONSTRUCT)
+            ),
+            EncounterTrait(
+                id = "const_weapon",
+                name = "Integrated weapon",
+                description = "The construct has one weapon per application of this trait that is part of its frame. This weapon gains 1 Advantage on Attack and Defense rolls, and +2 weapon damage if applicable. Runes inscribed on this weapon count towards its own runes and do not cost additional energy to use. An integrated weapon can’t be Disarmed.",
+                cost = 1,
+                allowMultiple = false,
+                applicableBaselines = listOf(EncounterBaselineType.CONSTRUCT)
+            ),
+            EncounterTrait(
+                id = "const_grid",
+                name = "Grid powered",
+                description = "The construct can replenish its runes from the Power Grid as long as a physical connection is maintained.",
+                cost = 1,
+                allowMultiple = false,
+                applicableBaselines = listOf(EncounterBaselineType.CONSTRUCT)
+            ),
+            EncounterTrait(
+                id = "const_grid_wl",
+                name = "Grid powered (wireless)",
+                description = "The construct can replenish its runes from the Power Grid if a Transfer rune with a high enough (equal to or higher than its MP cost / round) potency is within 5/10/15/20/30 meters (based on Threat level).",
+                cost = 2,
+                allowMultiple = false,
+                applicableBaselines = listOf(EncounterBaselineType.CONSTRUCT)
+            ),
+            EncounterTrait(
+                id = "const_fast",
+                name = "Fast",
+                description = "The construct can move 6 meters per Move Action.",
+                cost = 1,
+                allowMultiple = false,
+                applicableBaselines = listOf(EncounterBaselineType.CONSTRUCT)
+            ),
+            EncounterTrait(
+                id = "const_station",
+                name = "Stationary",
+                description = "The construct cannot move, but gains +2 to its maximum number of runes.",
+                cost = 1,
+                allowMultiple = false,
                 applicableBaselines = listOf(EncounterBaselineType.CONSTRUCT),
-                hpBonus = 10
+                extraRuneSlots = 2
+            ),
+            EncounterTrait(
+                id = "const_orders",
+                name = "Takes Orders",
+                description = "The construct can understand verbal commands that match the inputs for its programming.",
+                cost = 1,
+                allowMultiple = false,
+                applicableBaselines = listOf(EncounterBaselineType.CONSTRUCT)
+            ),
+            EncounterTrait(
+                id = "const_orders_res",
+                name = "Takes Orders (restricted)",
+                description = "The construct can understand verbal commands that match the inputs for its programming, limited to the voices of a selection of individuals.",
+                cost = 2,
+                allowMultiple = false,
+                applicableBaselines = listOf(EncounterBaselineType.CONSTRUCT)
             )
+
         )
 
         val ALL_ENCOUNTER_TRAITS: List<EncounterTrait> = ALL_ANIMAL_TRAITS + ALL_CONSTRUCT_TRAITS

@@ -15,6 +15,7 @@ data class EncounterTrait(
     val physDrPerRating: Int = 0,
     val elementalDrPoolPerRating: Int = 0,
     val maxStrength: Int = 13,
+    val extraRuneSlots: Int = 0,
     val isSize: Boolean = false,
     val isDoubleVit: Boolean = true,
     val isMagicalBeast: Boolean = false,

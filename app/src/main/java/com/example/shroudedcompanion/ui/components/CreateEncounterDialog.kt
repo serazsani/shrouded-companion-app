@@ -118,7 +118,9 @@ fun CreateEncounterDialog(
 
     // Construct Rules Helper States
     val isConstruct = baselineType == EncounterBaselineType.CONSTRUCT
+    val constructExtraSlots = selectedTraitsList.sumOf { it.extraRuneSlots }
     val constructConfig = remember(challengeRating) { ConstructRules.getConfig(challengeRating) }
+    val constructTotalRuneSlots = constructConfig.totalRuneSlots + constructExtraSlots
 
     // NPC Rules Helper States
     val isNpc = baselineType == EncounterBaselineType.PERSON
@@ -144,7 +146,7 @@ fun CreateEncounterDialog(
     val nonZeroConstructBodyCount = if (isConstruct) listOf(AttributeKey.STR, AttributeKey.AGI, AttributeKey.VIT).count { (attributesMap[it] ?: 0) > 0 } else 0
     val constructTrainedSkillCount = if (isConstruct) skillLevelsMap.values.count { it > 0 } else 0
     val totalConstructRuneSlotsUsed = nonZeroConstructBodyCount + constructTrainedSkillCount
-    val emptyRuneSlots = if (isConstruct) maxOf(0, constructConfig.totalRuneSlots - totalConstructRuneSlotsUsed) else 0
+    val emptyRuneSlots = if (isConstruct) maxOf(0, constructTotalRuneSlots - totalConstructRuneSlotsUsed) else 0
 
     // NPC Calculations
     val npcAttrSpent = if (isNpc) attributesMap.filterKeys { it != AttributeKey.IGR }.values.sum() else 0
@@ -306,8 +308,8 @@ fun CreateEncounterDialog(
                 selectedTabIndex = 0
                 return
             }
-            if (totalConstructRuneSlotsUsed > constructConfig.totalRuneSlots) {
-                Toast.makeText(context, "Construct exceeds maximum rune slots budget ($totalConstructRuneSlotsUsed / ${constructConfig.totalRuneSlots})", Toast.LENGTH_LONG).show()
+            if (totalConstructRuneSlotsUsed > constructTotalRuneSlots) {
+                Toast.makeText(context, "Construct exceeds maximum rune slots budget ($totalConstructRuneSlotsUsed / $constructTotalRuneSlots)", Toast.LENGTH_LONG).show()
                 selectedTabIndex = 1
                 return
             }
@@ -752,8 +754,8 @@ fun CreateEncounterDialog(
                                     Column(modifier = Modifier.padding(12.dp)) {
                                         Text("Construct Rune Slots (Attributes & Skills)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                                         Spacer(modifier = Modifier.height(4.dp))
-                                        Text("• Total Rune Slots Budget: ${constructConfig.totalRuneSlots}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
-                                        Text("• Used Slots (Active Body Attrs + Skills): $totalConstructRuneSlotsUsed / ${constructConfig.totalRuneSlots}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = if (totalConstructRuneSlotsUsed <= constructConfig.totalRuneSlots) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                                        Text("• Total Rune Slots Budget: $constructTotalRuneSlots", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                                        Text("• Used Slots (Active Body Attrs + Skills): $totalConstructRuneSlotsUsed / $constructTotalRuneSlots", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = if (totalConstructRuneSlotsUsed <= constructTotalRuneSlots) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
                                         Text("• Available Empty Rune Slots for Runes: $emptyRuneSlots", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.tertiary)
                                         Text("• Non-zero Body Attributes & Skills receive fixed level ${constructConfig.fixedAttributeSkillLevel}.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                                     }
@@ -820,7 +822,7 @@ fun CreateEncounterDialog(
                                                 checked = isActive,
                                                 onCheckedChange = { checked ->
                                                     if (checked) {
-                                                        if (totalConstructRuneSlotsUsed < constructConfig.totalRuneSlots) {
+                                                        if (totalConstructRuneSlotsUsed < constructTotalRuneSlots) {
                                                             val updated = attributesMap.toMutableMap()
                                                             updated[key] = constructConfig.fixedAttributeSkillLevel
                                                             attributesMap = updated
@@ -1043,7 +1045,7 @@ fun CreateEncounterDialog(
                                     Column(modifier = Modifier.padding(12.dp)) {
                                         Text("Construct Trained Skills (Fixed Level ${constructConfig.fixedAttributeSkillLevel})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                                         Spacer(modifier = Modifier.height(4.dp))
-                                        Text("• Slots Used (Body Attrs + Skills): $totalConstructRuneSlotsUsed / ${constructConfig.totalRuneSlots}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = if (totalConstructRuneSlotsUsed <= constructConfig.totalRuneSlots) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                                        Text("• Slots Used (Body Attrs + Skills): $totalConstructRuneSlotsUsed / $constructTotalRuneSlots", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = if (totalConstructRuneSlotsUsed <= constructTotalRuneSlots) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
                                         Text("• Remaining Empty Rune Slots: $emptyRuneSlots", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.tertiary)
                                     }
                                 }
@@ -1068,7 +1070,7 @@ fun CreateEncounterDialog(
                                                 if (isTrained) {
                                                     updated.remove(skill.id)
                                                 } else {
-                                                    if (totalConstructRuneSlotsUsed < constructConfig.totalRuneSlots) {
+                                                    if (totalConstructRuneSlotsUsed < constructTotalRuneSlots) {
                                                         updated[skill.id] = constructConfig.fixedAttributeSkillLevel
                                                     } else {
                                                         Toast.makeText(context, "No rune slots available!", Toast.LENGTH_SHORT).show()
@@ -1099,7 +1101,7 @@ fun CreateEncounterDialog(
                                                 onCheckedChange = { checked ->
                                                     val updated = skillLevelsMap.toMutableMap()
                                                     if (checked) {
-                                                        if (totalConstructRuneSlotsUsed < constructConfig.totalRuneSlots) {
+                                                        if (totalConstructRuneSlotsUsed < constructTotalRuneSlots) {
                                                             updated[skill.id] = constructConfig.fixedAttributeSkillLevel
                                                         } else {
                                                             Toast.makeText(context, "No rune slots available!", Toast.LENGTH_SHORT).show()
