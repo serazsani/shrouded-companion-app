@@ -5,7 +5,7 @@ data class CharacterSkills(
     val generalXp: Int = 0
 ) {
     companion object {
-        const val MAX_SELECTED_SKILLS_CREATION = 20
+        const val MAX_SELECTED_SKILLS_CREATION = 22
     }
 
     fun getSkillState(skillId: String): CharacterSkillState {
