@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FolderZip
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -82,46 +83,61 @@ fun ExportScreen(uiState: MainUiState) {
             try {
                 if (isExportingBlank) {
                     when (selectedCategory) {
+                        ExportCategory.CHARACTER -> PdfExportManager.exportBlankCharacter(context, uri)
                         ExportCategory.TOOL -> PdfExportManager.exportBlankTool(context, uri)
                         ExportCategory.MAGIC -> PdfExportManager.exportBlankSpell(context, uri)
                         ExportCategory.WEAPON -> PdfExportManager.exportBlankWeapon(context, uri)
                         ExportCategory.PROJECT -> PdfExportManager.exportBlankProject(context, uri)
-                        ExportCategory.CHARACTER -> {
-                            Toast.makeText(context, "Character sheet export will be enabled when base_charsheet is ready.", Toast.LENGTH_SHORT).show()
-                        }
                     }
                 } else {
                     val item = pendingExportItem
-                    if (item is InventoryItem && item.category == ItemCategory.TOOLS) {
-                        PdfExportManager.exportTool(
-                            context = context,
-                            item = item,
-                            outputUri = uri,
-                            magicObjects = recentCharacter?.magicObjects ?: emptyList()
-                        )
-                        Toast.makeText(context, "Exported ${item.name} to PDF!", Toast.LENGTH_SHORT).show()
-                    } else if (item is InventoryItem && item.category == ItemCategory.WEAPONS) {
-                        PdfExportManager.exportWeapon(
-                            context = context,
-                            item = item,
-                            outputUri = uri,
-                            character = recentCharacter
-                        )
-                        Toast.makeText(context, "Exported ${item.name} to PDF!", Toast.LENGTH_SHORT).show()
-                    } else if (item is MagicObject) {
-                        PdfExportManager.exportSpell(
-                            context = context,
-                            magicObject = item,
-                            outputUri = uri
-                        )
-                        Toast.makeText(context, "Exported ${item.name} to PDF!", Toast.LENGTH_SHORT).show()
-                    } else if (item is CraftingProject) {
-                        PdfExportManager.exportProject(
-                            context = context,
-                            project = item,
-                            outputUri = uri
-                        )
-                        Toast.makeText(context, "Exported ${item.name} to PDF!", Toast.LENGTH_SHORT).show()
+                    when (item) {
+                        is CharacterProfile -> {
+                            PdfExportManager.exportCharacter(
+                                context = context,
+                                character = item,
+                                outputUri = uri
+                            )
+                            Toast.makeText(context, "Exported ${item.name} to PDF!", Toast.LENGTH_SHORT).show()
+                        }
+
+                        is InventoryItem if item.category == ItemCategory.TOOLS -> {
+                            PdfExportManager.exportTool(
+                                context = context,
+                                item = item,
+                                outputUri = uri,
+                                magicObjects = recentCharacter?.magicObjects ?: emptyList()
+                            )
+                            Toast.makeText(context, "Exported ${item.name} to PDF!", Toast.LENGTH_SHORT).show()
+                        }
+
+                        is InventoryItem if item.category == ItemCategory.WEAPONS -> {
+                            PdfExportManager.exportWeapon(
+                                context = context,
+                                item = item,
+                                outputUri = uri,
+                                character = recentCharacter
+                            )
+                            Toast.makeText(context, "Exported ${item.name} to PDF!", Toast.LENGTH_SHORT).show()
+                        }
+
+                        is MagicObject -> {
+                            PdfExportManager.exportSpell(
+                                context = context,
+                                magicObject = item,
+                                outputUri = uri
+                            )
+                            Toast.makeText(context, "Exported ${item.name} to PDF!", Toast.LENGTH_SHORT).show()
+                        }
+
+                        is CraftingProject -> {
+                            PdfExportManager.exportProject(
+                                context = context,
+                                project = item,
+                                outputUri = uri
+                            )
+                            Toast.makeText(context, "Exported ${item.name} to PDF!", Toast.LENGTH_SHORT).show()
+                        }
                     }
                 }
             } catch (e: Exception) {
@@ -242,12 +258,24 @@ fun ExportScreen(uiState: MainUiState) {
 
         when (selectedCategory) {
             ExportCategory.CHARACTER -> {
-                Text(
-                    text = "Character sheet export will be available when base_charsheet is ready.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 16.dp)
-                )
+                val characters = uiState.characters
+                if (characters.isEmpty()) {
+                    Text(
+                        text = "No characters found.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 16.dp)
+                    )
+                } else {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(characters, key = { it.id }) { character ->
+                            CharacterExportRow(
+                                character = character,
+                                onExportClick = { launchItemExport(character, character.name) }
+                            )
+                        }
+                    }
+                }
             }
 
             ExportCategory.WEAPON -> {
@@ -333,6 +361,54 @@ fun ExportScreen(uiState: MainUiState) {
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CharacterExportRow(
+    character: CharacterProfile,
+    onExportClick: () -> Unit
+) {
+    OutlinedCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onExportClick() }
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Default.Person,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(end = 16.dp)
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = character.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "Occupation: ${character.background.occupation.ifBlank { "N/A" }}  |  Birthplace: ${character.background.birthplace.ifBlank { "N/A" }}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Button(onClick = onExportClick) {
+                Icon(
+                    imageVector = Icons.Default.Download,
+                    contentDescription = null,
+                    modifier = Modifier.padding(end = 4.dp)
+                )
+                Text("Export PDF")
             }
         }
     }

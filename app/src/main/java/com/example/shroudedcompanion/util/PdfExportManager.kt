@@ -8,8 +8,10 @@ import com.example.shroudedcompanion.data.model.AttributeKey
 import com.example.shroudedcompanion.data.model.BatterySize
 import com.example.shroudedcompanion.data.model.CharacterProfile
 import com.example.shroudedcompanion.data.model.CraftingProject
+import com.example.shroudedcompanion.data.model.DamageReduction
 import com.example.shroudedcompanion.data.model.EncounterBaselineType
 import com.example.shroudedcompanion.data.model.EncounterProfile
+import com.example.shroudedcompanion.data.model.HybridizationScale
 import com.example.shroudedcompanion.data.model.InventoryItem
 import com.example.shroudedcompanion.data.model.ItemCategory
 import com.example.shroudedcompanion.data.model.MagicObject
@@ -35,6 +37,350 @@ object PdfExportManager {
         try {
             PDFBoxResourceLoader.init(context.applicationContext)
         } catch (_: Exception) {}
+    }
+
+    // --- CHARACTER EXPORT ---
+
+    fun exportBlankCharacter(context: Context, outputUri: Uri) {
+        exportPdf(context, "base_charsheet.pdf", emptyMap(), outputUri)
+    }
+
+    fun exportCharacter(context: Context, character: CharacterProfile, outputUri: Uri) {
+        val fieldMap = buildCharacterFieldMap(character)
+        exportPdf(context, "base_charsheet.pdf", fieldMap, outputUri)
+    }
+
+    fun buildCharacterFieldMap(character: CharacterProfile): Map<String, String> {
+        val bg = character.background
+        val muscleScale = bg.muscleComposition
+        val trainedPerks = character.skills.skillsMap.values.flatMap { it.selectedPerkIds }.toSet()
+
+        val str = character.attributes.getCurrentValue(AttributeKey.STR, muscleScale)
+        val agi = character.attributes.getCurrentValue(AttributeKey.AGI, muscleScale)
+        val vit = character.attributes.getCurrentValue(AttributeKey.VIT, muscleScale)
+        val intVal = character.attributes.getCurrentValue(AttributeKey.INT, muscleScale)
+        val wil = character.attributes.getCurrentValue(AttributeKey.WIL, muscleScale)
+        val cha = character.attributes.getCurrentValue(AttributeKey.CHA, muscleScale)
+        val res = character.attributes.getCurrentValue(AttributeKey.RES, muscleScale)
+        val pow = character.attributes.getCurrentValue(AttributeKey.POW, muscleScale)
+        val igr = character.attributes.getCurrentValue(AttributeKey.IGR, muscleScale).let { if (it > 0) it else 10 }
+
+        val endSkillLevel = character.skills.getSkillState("end").level
+        val tacticsSkillLevel = character.skills.getSkillState("tactics").level
+        val concSkillLevel = character.skills.getSkillState("conc").level
+        val stabSkillLevel = character.skills.getSkillState("stab").level
+        val scresistSkillLevel = character.skills.getSkillState("scresist").level
+
+        val hasEnd5a = trainedPerks.contains("end5a")
+        val hasEnd10a = trainedPerks.contains("end10a")
+        val hasEnd5b = trainedPerks.contains("end5b")
+        val hasEnd10b = trainedPerks.contains("end10b")
+        val hasEmpathy5b = trainedPerks.contains("empathy5b")
+
+        val maxHp = vit + wil + res + (if (hasEnd5b) endSkillLevel else 0) + (if (hasEnd10b) vit else 0)
+        val initiative = agi + intVal + tacticsSkillLevel + (if (hasEmpathy5b) cha else 0)
+
+        val br = vit + endSkillLevel
+        val mr = wil + concSkillLevel
+        val sr = res + stabSkillLevel
+        val er = pow + scresistSkillLevel
+
+        val carryCapacity = str + (if (hasEnd5a) endSkillLevel / 2 else 0) + (if (hasEnd10a) str else 0)
+
+        val muscleModifier = when (muscleScale) {
+            HybridizationScale.PURE_HUMAN -> -3
+            HybridizationScale.MOSTLY_HUMAN -> -1
+            HybridizationScale.PURE_GRAY -> 0
+            HybridizationScale.MOSTLY_SHADE -> 1
+            HybridizationScale.PURE_SHADE -> 3
+        }
+        val calculatedBodyWeight = 10 + str + vit + muscleModifier
+
+        val stableMp = pow * igr
+        val regen = pow / 2
+        val maxMp = igr * 20
+
+        val caVal = agi + agi / 2
+        val maVal = pow + pow / 2
+
+        val fieldMap = mutableMapOf<String, String>()
+
+        // Page 1: Info & Attributes
+        fieldMap["CharName"] = character.name
+        fieldMap["Occupation"] = bg.occupation
+        fieldMap["CharBackground"] = ""
+        fieldMap["CharBirthplace"] = bg.birthplace
+        fieldMap["CharAgeReal"] = bg.realAge?.toString() ?: ""
+        fieldMap["CharAgeBody"] = bg.physicalAge?.toString() ?: ""
+        fieldMap["CharAppearance"] = bg.appearance
+        fieldMap["Residence"] = ""
+
+        fieldMap["BaseSTR"] = str.toString()
+        fieldMap["BaseAGI"] = agi.toString()
+        fieldMap["BaseVIT"] = vit.toString()
+        fieldMap["BaseINT"] = intVal.toString()
+        fieldMap["BaseWIL"] = wil.toString()
+        fieldMap["BaseCHA"] = cha.toString()
+        fieldMap["BaseRES"] = res.toString()
+        fieldMap["BasePOW"] = pow.toString()
+
+        fieldMap["Weight"] = calculatedBodyWeight.toString()
+        fieldMap["BR"] = br.toString()
+        fieldMap["MR"] = mr.toString()
+        fieldMap["SR"] = sr.toString()
+        fieldMap["ER"] = er.toString()
+
+        // Skills (up to 22)
+        val trainedSkills = character.skills.skillsMap.values.filter { it.isSelected || it.level > 0 || it.selectedPerkIds.isNotEmpty() }
+        trainedSkills.take(22).forEachIndexed { index, state ->
+            val def = SkillsRepository.getSkillById(state.skillId) ?: return@forEachIndexed
+            val diffSuffix = if (def.baseDifficulty != 1.0) " (${def.difficultyDisplay})" else ""
+            val skillName = "${def.name}$diffSuffix"
+            val attrShort = def.associatedAttribute.shorthand
+
+            val perkNames = state.selectedPerkIds.mapNotNull { pId ->
+                def.level5Perks.find { it.id == pId }?.name ?: def.level10Perks.find { it.id == pId }?.name
+            }
+            val perksSummary = perkNames.joinToString(", ")
+
+            if (index < 11) {
+                val row = index + 1
+                fieldMap["NameRow$row"] = skillName
+                fieldMap["LevelRow$row"] = state.level.toString()
+                fieldMap["AttrRow$row"] = attrShort
+                fieldMap["PerksRow$row"] = perksSummary
+            } else {
+                val row = (index - 11) + 1
+                fieldMap["NameRow${row}_2"] = skillName
+                fieldMap["LevelRow${row}_2"] = state.level.toString()
+                fieldMap["AttrRow${row}_2"] = attrShort
+                fieldMap["PerksRow${row}_2"] = perksSummary
+            }
+        }
+
+        // Page 2: Combat Stats
+        fieldMap["STR"] = str.toString()
+        fieldMap["AGI"] = agi.toString()
+        fieldMap["POW"] = pow.toString()
+        fieldMap["CA"] = caVal.toString()
+        fieldMap["MA"] = maVal.toString()
+        fieldMap["Initiative"] = initiative.toString()
+        fieldMap["MaxHP"] = maxHp.toString()
+        fieldMap["StableMP"] = stableMp.toString()
+        fieldMap["Regen"] = regen.toString()
+        fieldMap["MaxMP"] = maxMp.toString()
+        fieldMap["Carry"] = carryCapacity.toString()
+
+        // DR Calculation from equipped armor
+        val equippedArmor = character.inventory.filter { it.isEquipped && it.category == ItemCategory.ARMOR_SHIELDS }
+        var totalDr = com.example.shroudedcompanion.data.model.DamageReduction()
+        var totalEquippedWeight = 0
+        character.inventory.filter { it.isEquipped && it.attachedItemId == null }.forEach { item ->
+            totalEquippedWeight += item.weight
+        }
+        equippedArmor.forEach { armor ->
+            val aType = armor.armorType ?: ArmorType.SOFT
+            val traits = armor.selectedTraitIds.mapNotNull { tId -> ArmorRepository.ALL_ARMOR_TRAITS.find { it.id == tId } }
+            val calcStats = ArmorRepository.calculateArmorStats(aType, armor.tier, traits)
+            val dr = armor.damageReduction
+            totalDr = totalDr.copy(
+                physical = totalDr.physical + dr.physical + calcStats.physicalDr,
+                universal = totalDr.universal + dr.universal + calcStats.universalDr,
+                fire = totalDr.fire + dr.fire,
+                ice = totalDr.ice + dr.ice,
+                electric = totalDr.electric + dr.electric,
+                light = totalDr.light + dr.light,
+                shadow = totalDr.shadow + dr.shadow
+            )
+        }
+        if (hasEnd5b) totalDr = totalDr.copy(universal = totalDr.universal + 1)
+        if (hasEnd10b) totalDr = totalDr.copy(universal = totalDr.universal + 1)
+
+        fieldMap["Physical"] = totalDr.physical.toString()
+        fieldMap["Fire"] = totalDr.fire.toString()
+        fieldMap["Ice"] = totalDr.ice.toString()
+        fieldMap["Electric"] = totalDr.electric.toString()
+        fieldMap["Light"] = totalDr.light.toString()
+        fieldMap["Shadow"] = totalDr.shadow.toString()
+        fieldMap["Universal"] = totalDr.universal.toString()
+        fieldMap["Enc"] = totalEquippedWeight.toString()
+
+        // Weapons (Up to 3)
+        val equippedWeapons = character.inventory.filter { it.isEquipped && it.category == ItemCategory.WEAPONS }
+        for (i in 1..3) {
+            val weapon = equippedWeapons.getOrNull(i - 1)
+            if (weapon != null) {
+                val weaponMap = buildWeaponFieldMap(weapon, character)
+                fieldMap["Weapon${i}Name"] = weaponMap["weapon_name"] ?: ""
+                fieldMap["Weapon${i}Quality"] = weaponMap["weapon_quality"] ?: ""
+                fieldMap["Weapon${i}Type"] = weapon.weaponType?.displayName ?: ""
+                fieldMap["Weapon${i}Weight"] = weaponMap["weapon_weight"] ?: ""
+                fieldMap["Weapon${i}Dmg"] = weaponMap["weapon_dmg"] ?: ""
+                fieldMap["Weapon${i}AtkDef"] = weaponMap["weapon_atk"] ?: ""
+                fieldMap["Weapon${i}Range"] = weaponMap["weapon_range"] ?: ""
+                fieldMap["Weapon${i}MP"] = weaponMap["weapon_rune_mp"] ?: ""
+                fieldMap["Weapon${i}Coh"] = ""
+                fieldMap["Weapon${i}Binding"] = weaponMap["weapon_bind"] ?: ""
+                fieldMap["Weapon${i}Cap"] = weaponMap["weapon_cap"] ?: ""
+
+                val traitStr = weaponMap["weapon_traits"] ?: ""
+                val runeDesc = weaponMap["weapon_rune_desc"] ?: ""
+                val effects = when {
+                    traitStr.isNotBlank() && runeDesc.isNotBlank() -> "Traits: $traitStr\nRunes: $runeDesc"
+                    traitStr.isNotBlank() -> "Traits: $traitStr"
+                    runeDesc.isNotBlank() -> "Runes: $runeDesc"
+                    else -> ""
+                }
+                fieldMap["Weapon${i}Effects"] = effects
+            } else {
+                fieldMap["Weapon${i}Name"] = ""
+                fieldMap["Weapon${i}Quality"] = ""
+                fieldMap["Weapon${i}Type"] = ""
+                fieldMap["Weapon${i}Weight"] = ""
+                fieldMap["Weapon${i}Dmg"] = ""
+                fieldMap["Weapon${i}AtkDef"] = ""
+                fieldMap["Weapon${i}Range"] = ""
+                fieldMap["Weapon${i}MP"] = ""
+                fieldMap["Weapon${i}Coh"] = ""
+                fieldMap["Weapon${i}Binding"] = ""
+                fieldMap["Weapon${i}Cap"] = ""
+                fieldMap["Weapon${i}Effects"] = ""
+            }
+        }
+
+        // Soft Armor & Hard Armor
+        val softArmor = character.inventory.firstOrNull { it.isEquipped && it.category == ItemCategory.ARMOR_SHIELDS && it.armorType == ArmorType.SOFT }
+        if (softArmor != null) {
+            val installedRunes = character.magicObjects.filter { it.type == MagicType.RUNE && (it.attachedItemId == softArmor.id || softArmor.installedRuneIds.contains(it.id)) }
+            val installedBatteries = character.inventory.filter { it.category == ItemCategory.BATTERIES && (it.attachedItemId == softArmor.id || softArmor.installedBatteryIds.contains(it.id)) }
+            val traitCounts = softArmor.selectedTraitIds.groupingBy { it }.eachCount()
+            val traitStrings = traitCounts.mapNotNull { (tId, count) ->
+                val aTrait = ArmorRepository.ALL_ARMOR_TRAITS.find { it.id == tId }
+                if (aTrait != null) if (count > 1) "${aTrait.name} × $count" else aTrait.name else null
+            }.joinToString(", ")
+            val runeNames = installedRunes.map { it.name }.joinToString(", ")
+
+            val eff = when {
+                traitStrings.isNotBlank() && runeNames.isNotBlank() -> "Traits: $traitStrings\nRunes: $runeNames"
+                traitStrings.isNotBlank() -> "Traits: $traitStrings"
+                runeNames.isNotBlank() -> "Runes: $runeNames"
+                else -> ""
+            }
+            val totalBind = installedBatteries.sumOf { it.bindingValue }.toInt()
+            val totalCap = installedBatteries.sumOf { it.mpCapacity }
+            val totalMp = installedRunes.sumOf { it.mpCost }
+
+            fieldMap["SoftArmorName"] = softArmor.name
+            fieldMap["SoftArmorQuality"] = softArmor.tier.displayName
+            fieldMap["SoftArmorEffects"] = eff
+            fieldMap["SoftArmorBinding"] = if (totalBind > 0) totalBind.toString() else ""
+            fieldMap["SoftArmorCap"] = if (totalCap > 0) totalCap.toString() else ""
+            fieldMap["SoftArmorCoh"] = ""
+            fieldMap["SoftArmorMP"] = if (totalMp > 0) "$totalMp MP" else ""
+        }
+
+        val hardArmor = character.inventory.firstOrNull { it.isEquipped && it.category == ItemCategory.ARMOR_SHIELDS && it.armorType == ArmorType.HARD }
+        if (hardArmor != null) {
+            val installedRunes = character.magicObjects.filter { it.type == MagicType.RUNE && (it.attachedItemId == hardArmor.id || hardArmor.installedRuneIds.contains(it.id)) }
+            val installedBatteries = character.inventory.filter { it.category == ItemCategory.BATTERIES && (it.attachedItemId == hardArmor.id || hardArmor.installedBatteryIds.contains(it.id)) }
+            val traitCounts = hardArmor.selectedTraitIds.groupingBy { it }.eachCount()
+            val traitStrings = traitCounts.mapNotNull { (tId, count) ->
+                val aTrait = ArmorRepository.ALL_ARMOR_TRAITS.find { it.id == tId }
+                if (aTrait != null) if (count > 1) "${aTrait.name} × $count" else aTrait.name else null
+            }.joinToString(", ")
+            val runeNames = installedRunes.map { it.name }.joinToString(", ")
+
+            val eff = when {
+                traitStrings.isNotBlank() && runeNames.isNotBlank() -> "Traits: $traitStrings\nRunes: $runeNames"
+                traitStrings.isNotBlank() -> "Traits: $traitStrings"
+                runeNames.isNotBlank() -> "Runes: $runeNames"
+                else -> ""
+            }
+            val totalBind = installedBatteries.sumOf { it.bindingValue }.toInt()
+            val totalCap = installedBatteries.sumOf { it.mpCapacity }
+            val totalMp = installedRunes.sumOf { it.mpCost }
+            val hType = hardArmor.armorType ?: ArmorType.HARD
+            val hardStats = ArmorRepository.calculateArmorStats(hType, hardArmor.tier, hardArmor.selectedTraitIds.mapNotNull { tId -> ArmorRepository.ALL_ARMOR_TRAITS.find { it.id == tId } })
+
+            fieldMap["HardArmorName"] = hardArmor.name
+            fieldMap["HardArmorQuality"] = hardArmor.tier.displayName
+            fieldMap["HardArmorWeight"] = hardStats.weight.toString()
+            fieldMap["HardArmorEffects"] = eff
+            fieldMap["HardArmorBinding"] = if (totalBind > 0) totalBind.toString() else ""
+            fieldMap["HardArmorCap"] = if (totalCap > 0) totalCap.toString() else ""
+            fieldMap["HardArmorCoh"] = ""
+            fieldMap["HardArmorMP"] = if (totalMp > 0) "$totalMp MP" else ""
+        }
+
+        // Accessories (up to 5)
+        val equippedAccessories = character.inventory.filter { it.isEquipped && it.category == ItemCategory.ACCESSORIES }
+        for (i in 1..5) {
+            val acc = equippedAccessories.getOrNull(i - 1)
+            if (acc != null) {
+                val installedRunes = character.magicObjects.filter { it.type == MagicType.RUNE && (it.attachedItemId == acc.id || acc.installedRuneIds.contains(it.id)) }
+                val totalMp = installedRunes.sumOf { it.mpCost }
+                val runeDescs = installedRunes.map { rune ->
+                    val gDef = MagicRepository.ALL_MAGIC_FRAMES.flatMap { f -> f.glyphs }.find { g -> g.id == rune.glyphId }
+                    rune.shortDescription.ifBlank { gDef?.actionTemplate ?: rune.name }
+                }.joinToString(", ")
+
+                fieldMap["ItemRow$i"] = acc.name
+                fieldMap["MPCostRow$i"] = if (totalMp > 0) "$totalMp MP" else ""
+                fieldMap["EffectRow$i"] = runeDescs
+            } else {
+                fieldMap["ItemRow$i"] = ""
+                fieldMap["MPCostRow$i"] = ""
+                fieldMap["EffectRow$i"] = ""
+            }
+        }
+
+        // Unattached Batteries (up to 5)
+        val unattachedBatteries = character.inventory.filter { it.category == ItemCategory.BATTERIES && it.attachedItemId == null }
+        for (i in 1..5) {
+            val bat = unattachedBatteries.getOrNull(i - 1)
+            if (bat != null) {
+                val bTrait = BatteryRepository.ALL_BATTERY_TRAITS.find { it.id == bat.selectedTraitIds.firstOrNull() }
+                val calcB = BatteryRepository.calculateBatteryStats(bat.tier, bat.batterySize ?: BatterySize.SMALL, bTrait)
+
+                fieldMap["SizeRow$i"] = bat.batterySize?.displayName ?: ""
+                fieldMap["BindingRow$i"] = calcB.binding.toInt().toString()
+                fieldMap["CapRow$i"] = calcB.mpCapacity.toString()
+                fieldMap["SpecializationRow$i"] = bTrait?.name ?: ""
+            } else {
+                fieldMap["SizeRow$i"] = ""
+                fieldMap["BindingRow$i"] = ""
+                fieldMap["CapRow$i"] = ""
+                fieldMap["SpecializationRow$i"] = ""
+            }
+        }
+
+        // Page 3: Species Traits
+        val muscleTrait = com.example.shroudedcompanion.data.model.TraitInfo.ALL_TRAITS.find { it.id == "muscle_composition" }
+        val skinTrait = com.example.shroudedcompanion.data.model.TraitInfo.ALL_TRAITS.find { it.id == "skin_composition" }
+        val bloodTrait = com.example.shroudedcompanion.data.model.TraitInfo.ALL_TRAITS.find { it.id == "blood_type" }
+        val sightTrait = com.example.shroudedcompanion.data.model.TraitInfo.ALL_TRAITS.find { it.id == "sight" }
+        val vulnTrait = com.example.shroudedcompanion.data.model.TraitInfo.ALL_TRAITS.find { it.id == "light_shadow_vulnerability" }
+        val magicTrait = com.example.shroudedcompanion.data.model.TraitInfo.ALL_TRAITS.find { it.id == "light_shadow_magic" }
+
+        fieldMap["MuscleLevel"] = bg.muscleComposition.label
+        fieldMap["MuscleEffect"] = muscleTrait?.scaleDetails?.get(bg.muscleComposition)?.summary ?: ""
+
+        fieldMap["SkinLevel"] = bg.skinComposition.label
+        fieldMap["SkinEffect"] = skinTrait?.scaleDetails?.get(bg.skinComposition)?.summary ?: ""
+
+        fieldMap["BloodLevel"] = bg.blood_type.label
+        fieldMap["BloodEffect"] = bloodTrait?.scaleDetails?.get(bg.blood_type)?.summary ?: ""
+
+        fieldMap["VisionLevel"] = bg.sight.label
+        fieldMap["VisionEffect"] = sightTrait?.scaleDetails?.get(bg.sight)?.summary ?: ""
+
+        fieldMap["LightShadowVulnLevel"] = bg.lightShadowVulnerability.label
+        fieldMap["LightShadowVulnEffect"] = vulnTrait?.scaleDetails?.get(bg.lightShadowVulnerability)?.summary ?: ""
+
+        fieldMap["LightShadowMagicLevel"] = bg.lightShadowMagic.label
+        fieldMap["LightShadowMagicEffect"] = magicTrait?.scaleDetails?.get(bg.lightShadowMagic)?.summary ?: ""
+
+        return fieldMap
     }
 
     // --- TOOL EXPORT ---
