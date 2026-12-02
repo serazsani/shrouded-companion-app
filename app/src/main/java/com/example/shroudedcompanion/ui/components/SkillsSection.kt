@@ -270,7 +270,7 @@ fun SkillsSection(
                 }
             }
 
-            if (selectedCount < 20) {
+            if (selectedCount < maxSelectable) {
                 Button(
                     onClick = { showLearnSkillDialog = true },
                     modifier = Modifier
@@ -283,7 +283,7 @@ fun SkillsSection(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Learn New Skill ($selectedCount/20)")
+                    Text("Learn New Skill ($selectedCount/$maxSelectable)")
                 }
             }
         }
