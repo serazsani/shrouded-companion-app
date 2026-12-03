@@ -37,15 +37,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.shroudedcompanion.data.model.AnimalRules
-import com.example.shroudedcompanion.data.model.ArmorType
 import com.example.shroudedcompanion.data.model.AttributeKey
-import com.example.shroudedcompanion.data.model.ChallengeRating
 import com.example.shroudedcompanion.data.model.EncounterBaselineType
 import com.example.shroudedcompanion.data.model.EncounterProfile
 import com.example.shroudedcompanion.data.model.InventoryItem
 import com.example.shroudedcompanion.data.model.MagicObject
-import com.example.shroudedcompanion.data.model.MagicType
-import com.example.shroudedcompanion.data.repository.ArmorRepository
 import com.example.shroudedcompanion.data.repository.EncounterRepository
 import com.example.shroudedcompanion.data.repository.MagicRepository
 import com.example.shroudedcompanion.data.repository.SkillsRepository

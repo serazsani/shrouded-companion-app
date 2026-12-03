@@ -138,7 +138,7 @@ data class TraitInfo(
                     HybridizationScale.MOSTLY_SHADE to TraitScaleDetail(
                         scale = HybridizationScale.MOSTLY_SHADE,
                         summary = "Can see even in magically deepened darkness with some disadvantage, but blinded by sunlight",
-                        description = "Limited darkvision that allows seeing even in magical darkness but greatly reduced light tolerance."
+                        description = "Limited dark-vision that allows seeing even in magical darkness but greatly reduced light tolerance."
                     ),
                     HybridizationScale.PURE_SHADE to TraitScaleDetail(
                         scale = HybridizationScale.PURE_SHADE,
@@ -214,9 +214,5 @@ data class TraitInfo(
                 )
             )
         )
-
-        fun getByName(name: String): TraitInfo? {
-            return ALL_TRAITS.firstOrNull { it.name.equals(name, ignoreCase = true) }
-        }
     }
 }

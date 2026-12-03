@@ -11,17 +11,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Cake
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Work
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,7 +41,6 @@ fun BackgroundForm(
     onBackgroundChange: (CharacterBackground) -> Unit,
     modifier: Modifier = Modifier,
     isEditingPostCreation: Boolean = false,
-    onEditingPostCreationToggle: (() -> Unit)? = null,
     onValidateMuscleScale: ((HybridizationScale) -> Boolean)? = null
 ) {
     var activeTraitForSheet by remember { mutableStateOf<Pair<TraitInfo, HybridizationScale>?>(null) }
@@ -75,53 +70,13 @@ fun BackgroundForm(
             }
         }
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-            )
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Species Hybridization Traits",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = if (!isCreationPhase && !isEditingPostCreation) "Traits locked. Tap Edit to adjust."
-                        else "Configure traits on the Human-Shade scale.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                if (!isCreationPhase && onEditingPostCreationToggle != null) {
-                    OutlinedButton(
-                        onClick = onEditingPostCreationToggle,
-                        colors = if (isEditingPostCreation) {
-                            ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-                        } else {
-                            ButtonDefaults.outlinedButtonColors()
-                        }
-                    ) {
-                        Icon(
-                            imageVector = if (isEditingPostCreation) Icons.Default.Lock else Icons.Default.Edit,
-                            contentDescription = null,
-                            modifier = Modifier.padding(end = 6.dp)
-                        )
-                        Text(if (isEditingPostCreation) "Done" else "Edit")
-                    }
-                }
-            }
-        }
+        Text(
+            text = "Species Hybridization Traits",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
 
         Spacer(modifier = Modifier.height(12.dp))
 
@@ -173,17 +128,17 @@ fun BackgroundForm(
         // Blood Type
         HybridTraitSelector(
             traitName = "Blood Type",
-            value = background.blood_type,
+            value = background.bloodType,
             isEditable = canEditMutableTraits,
             traitId = "blood_type",
             isImmutableTrait = false,
             isEditingMode = isEditingPostCreation,
             onValueChange = {
-                onBackgroundChange(background.copy(blood_type = it))
+                onBackgroundChange(background.copy(bloodType = it))
             },
             onInfoClick = {
                 TraitInfo.ALL_TRAITS.find { it.id == "blood_type" }?.let { info ->
-                    activeTraitForSheet = Pair(info, background.blood_type)
+                    activeTraitForSheet = Pair(info, background.bloodType)
                 }
             }
         )

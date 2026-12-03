@@ -33,6 +33,7 @@ import com.example.shroudedcompanion.data.model.WeaponSize
 import com.example.shroudedcompanion.data.model.WeaponType
 import org.json.JSONArray
 import org.json.JSONObject
+import androidx.core.content.edit
 
 class CharacterRepository(context: Context) {
     private val prefs: SharedPreferences =
@@ -211,7 +212,7 @@ class CharacterRepository(context: Context) {
                     CharacterBackground(
                         muscleComposition = HybridizationScale.fromString(bgObj.optString("muscleComposition")),
                         skinComposition = HybridizationScale.fromString(bgObj.optString("skinComposition")),
-                        blood_type = HybridizationScale.fromString(bgObj.optString("blood_type")),
+                        bloodType = HybridizationScale.fromString(bgObj.optString("blood_type")),
                         sight = HybridizationScale.fromString(bgObj.optString("sight")),
                         lightShadowVulnerability = HybridizationScale.fromString(bgObj.optString("lightShadowVulnerability")),
                         lightShadowMagic = HybridizationScale.fromString(bgObj.optString("lightShadowMagic")),
@@ -251,7 +252,7 @@ class CharacterRepository(context: Context) {
                     }
 
                     CharacterAttributes(
-                        rawLevels = if (rawMap.isNotEmpty()) rawMap else CharacterAttributes.defaultRawLevels(),
+                        rawLevels = rawMap.ifEmpty { CharacterAttributes.defaultRawLevels() },
                         currentValues = currentMap
                     )
                 } else {
@@ -433,7 +434,7 @@ class CharacterRepository(context: Context) {
             val bgObj = JSONObject().apply {
                 put("muscleComposition", bg.muscleComposition.name)
                 put("skinComposition", bg.skinComposition.name)
-                put("blood_type", bg.blood_type.name)
+                put("blood_type", bg.bloodType.name)
                 put("sight", bg.sight.name)
                 put("lightShadowVulnerability", bg.lightShadowVulnerability.name)
                 put("lightShadowMagic", bg.lightShadowMagic.name)
@@ -568,7 +569,7 @@ class CharacterRepository(context: Context) {
             }
             jsonArray.put(obj)
         }
-        prefs.edit().putString(KEY_CHARACTERS, jsonArray.toString()).apply()
+        prefs.edit { putString(KEY_CHARACTERS, jsonArray.toString()) }
     }
 
     fun getLastOpenedCharacterId(): String? {
@@ -576,7 +577,7 @@ class CharacterRepository(context: Context) {
     }
 
     fun setLastOpenedCharacterId(id: String?) {
-        prefs.edit().putString(KEY_LAST_OPENED_ID, id).apply()
+        prefs.edit { putString(KEY_LAST_OPENED_ID, id) }
     }
 
     fun getThemeMode(): AppThemeMode {
@@ -585,7 +586,7 @@ class CharacterRepository(context: Context) {
     }
 
     fun setThemeMode(mode: AppThemeMode) {
-        prefs.edit().putString(KEY_THEME_MODE, mode.name).apply()
+        prefs.edit { putString(KEY_THEME_MODE, mode.name) }
     }
 
     // --- GM Persistence Methods ---
@@ -718,7 +719,7 @@ class CharacterRepository(context: Context) {
         for (item in list) {
             jsonArray.put(serializeInventoryItemToJsonObject(item))
         }
-        prefs.edit().putString(KEY_GM_INVENTORY, jsonArray.toString()).apply()
+        prefs.edit { putString(KEY_GM_INVENTORY, jsonArray.toString()) }
     }
 
     fun getGMMagicObjects(): List<MagicObject> {
@@ -740,7 +741,7 @@ class CharacterRepository(context: Context) {
         for (mObj in list) {
             jsonArray.put(serializeMagicObjectToJsonObject(mObj))
         }
-        prefs.edit().putString(KEY_GM_MAGIC_OBJECTS, jsonArray.toString()).apply()
+        prefs.edit { putString(KEY_GM_MAGIC_OBJECTS, jsonArray.toString()) }
     }
 
     fun getGMCraftingProjects(): List<CraftingProject> {
@@ -762,6 +763,6 @@ class CharacterRepository(context: Context) {
         for (proj in list) {
             jsonArray.put(serializeCraftingProjectToJsonObject(proj))
         }
-        prefs.edit().putString(KEY_GM_CRAFTING_PROJECTS, jsonArray.toString()).apply()
+        prefs.edit { putString(KEY_GM_CRAFTING_PROJECTS, jsonArray.toString()) }
     }
 }

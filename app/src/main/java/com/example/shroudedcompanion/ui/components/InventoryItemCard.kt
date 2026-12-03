@@ -47,7 +47,6 @@ import com.example.shroudedcompanion.data.model.BatterySize
 import com.example.shroudedcompanion.data.model.InventoryItem
 import com.example.shroudedcompanion.data.model.ItemCategory
 import com.example.shroudedcompanion.data.model.MagicObject
-import com.example.shroudedcompanion.data.model.MagicType
 import com.example.shroudedcompanion.data.repository.AccessoryRepository
 import com.example.shroudedcompanion.data.repository.ArmorRepository
 import com.example.shroudedcompanion.data.repository.MagicRepository
@@ -549,12 +548,11 @@ fun InventoryItemCard(
                     }
 
                     else if (item.category == ItemCategory.TOOLS) {
-                        val tStats = toolStats
                         val effectiveSize = item.toolSize?.displayName ?: "Portable"
-                        val effectiveBonus = if (item.skillBonus > 0) item.skillBonus else (tStats?.skillBonus ?: 1)
+                        val effectiveBonus = if (item.skillBonus > 0) item.skillBonus else (toolStats?.skillBonus ?: 1)
 
                         val skillNames = remember(item.toolSkillIds, item.associatedSkillId) {
-                            val ids = if (item.toolSkillIds.isNotEmpty()) item.toolSkillIds else listOfNotNull(item.associatedSkillId)
+                            val ids = item.toolSkillIds.ifEmpty { listOfNotNull(item.associatedSkillId) }
                             ids.mapNotNull { sId -> SkillsRepository.getSkillById(sId)?.name }
                         }
                         val skillsDisplay = if (skillNames.isNotEmpty()) skillNames.joinToString(", ") else "None"
@@ -573,8 +571,8 @@ fun InventoryItemCard(
                             }
                         }
 
-                        val cCost = if (item.craftCost > 0) item.craftCost else (tStats?.craftCost ?: 0)
-                        val bCost = if (item.value > 0) item.value else (tStats?.buyCost ?: 0)
+                        val cCost = if (item.craftCost > 0) item.craftCost else (toolStats?.craftCost ?: 0)
+                        val bCost = if (item.value > 0) item.value else (toolStats?.buyCost ?: 0)
                         Text(text = "Crafting Cost: $cCost Ł | Buying Cost: $bCost Ł", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
                     }
 
@@ -873,12 +871,16 @@ fun InventoryItemCard(
             inventory = allInventory,
             onInstallBattery = { chosenBattery ->
                 val updatedList = allInventory.map { existing ->
-                    if (existing.id == item.id) {
-                        existing.copy(installedBatteryIds = (existing.installedBatteryIds + chosenBattery.id).distinct())
-                    } else if (existing.id == chosenBattery.id) {
-                        existing.copy(attachedItemId = item.id)
-                    } else {
-                        existing
+                    when (existing.id) {
+                        item.id -> {
+                            existing.copy(installedBatteryIds = (existing.installedBatteryIds + chosenBattery.id).distinct())
+                        }
+                        chosenBattery.id -> {
+                            existing.copy(attachedItemId = item.id)
+                        }
+                        else -> {
+                            existing
+                        }
                     }
                 }
                 onUpdateFullInventory?.invoke(updatedList)
@@ -887,12 +889,16 @@ fun InventoryItemCard(
             onUninstallBattery = {
                 if (installedForSlot != null) {
                     val updatedList = allInventory.map { existing ->
-                        if (existing.id == item.id) {
-                            existing.copy(installedBatteryIds = existing.installedBatteryIds.filter { it != installedForSlot.id })
-                        } else if (existing.id == installedForSlot.id) {
-                            existing.copy(attachedItemId = null)
-                        } else {
-                            existing
+                        when (existing.id) {
+                            item.id -> {
+                                existing.copy(installedBatteryIds = existing.installedBatteryIds.filter { it != installedForSlot.id })
+                            }
+                            installedForSlot.id -> {
+                                existing.copy(attachedItemId = null)
+                            }
+                            else -> {
+                                existing
+                            }
                         }
                     }
                     onUpdateFullInventory?.invoke(updatedList)

@@ -368,7 +368,6 @@ fun SkillsSection(
                                     characterSkills = characterSkills,
                                     characterAttributes = characterAttributes,
                                     characterBackground = characterBackground,
-                                    allSelectedPerkIds = allPerkIds,
                                     isCreationPhase = isCreationPhase,
                                     canSelectMoreSkills = canSelectMore,
                                     isExpanded = isExpanded,

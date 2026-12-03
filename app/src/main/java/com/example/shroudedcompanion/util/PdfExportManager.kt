@@ -264,7 +264,7 @@ object PdfExportManager {
                 val aTrait = ArmorRepository.ALL_ARMOR_TRAITS.find { it.id == tId }
                 if (aTrait != null) if (count > 1) "${aTrait.name} × $count" else aTrait.name else null
             }.joinToString(", ")
-            val runeNames = installedRunes.map { it.name }.joinToString(", ")
+            val runeNames = installedRunes.joinToString(", ") { it.name }
 
             val eff = when {
                 traitStrings.isNotBlank() && runeNames.isNotBlank() -> "Traits: $traitStrings\nRunes: $runeNames"
@@ -294,7 +294,7 @@ object PdfExportManager {
                 val aTrait = ArmorRepository.ALL_ARMOR_TRAITS.find { it.id == tId }
                 if (aTrait != null) if (count > 1) "${aTrait.name} × $count" else aTrait.name else null
             }.joinToString(", ")
-            val runeNames = installedRunes.map { it.name }.joinToString(", ")
+            val runeNames = installedRunes.joinToString(", ") { it.name }
 
             val eff = when {
                 traitStrings.isNotBlank() && runeNames.isNotBlank() -> "Traits: $traitStrings\nRunes: $runeNames"
@@ -325,10 +325,11 @@ object PdfExportManager {
             if (acc != null) {
                 val installedRunes = character.magicObjects.filter { it.type == MagicType.RUNE && (it.attachedItemId == acc.id || acc.installedRuneIds.contains(it.id)) }
                 val totalMp = installedRunes.sumOf { it.mpCost }
-                val runeDescs = installedRunes.map { rune ->
-                    val gDef = MagicRepository.ALL_MAGIC_FRAMES.flatMap { f -> f.glyphs }.find { g -> g.id == rune.glyphId }
+                val runeDescs = installedRunes.joinToString(", ") { rune ->
+                    val gDef = MagicRepository.ALL_MAGIC_FRAMES.flatMap { f -> f.glyphs }
+                        .find { g -> g.id == rune.glyphId }
                     rune.shortDescription.ifBlank { gDef?.actionTemplate ?: rune.name }
-                }.joinToString(", ")
+                }
 
                 fieldMap["ItemRow$i"] = acc.name
                 fieldMap["MPCostRow$i"] = if (totalMp > 0) "$totalMp MP" else ""
@@ -374,8 +375,8 @@ object PdfExportManager {
         fieldMap["SkinLevel"] = bg.skinComposition.label
         fieldMap["SkinEffect"] = skinTrait?.scaleDetails?.get(bg.skinComposition)?.summary ?: ""
 
-        fieldMap["BloodLevel"] = bg.blood_type.label
-        fieldMap["BloodEffect"] = bloodTrait?.scaleDetails?.get(bg.blood_type)?.summary ?: ""
+        fieldMap["BloodLevel"] = bg.bloodType.label
+        fieldMap["BloodEffect"] = bloodTrait?.scaleDetails?.get(bg.bloodType)?.summary ?: ""
 
         fieldMap["VisionLevel"] = bg.sight.label
         fieldMap["VisionEffect"] = sightTrait?.scaleDetails?.get(bg.sight)?.summary ?: ""
@@ -401,7 +402,7 @@ object PdfExportManager {
     }
 
     fun buildToolFieldMap(item: InventoryItem, magicObjects: List<MagicObject> = emptyList()): Map<String, String> {
-        val skillIds = if (item.toolSkillIds.isNotEmpty()) item.toolSkillIds else listOfNotNull(item.associatedSkillId)
+        val skillIds = item.toolSkillIds.ifEmpty { listOfNotNull(item.associatedSkillId) }
         val primarySkillName = skillIds.firstOrNull()?.let { sId -> SkillsRepository.getSkillById(sId)?.name } ?: ""
         val extraSkillNames = if (skillIds.size > 1) {
             skillIds.drop(1).mapNotNull { sId -> SkillsRepository.getSkillById(sId)?.name }

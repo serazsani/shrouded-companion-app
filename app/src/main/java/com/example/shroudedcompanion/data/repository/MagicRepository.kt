@@ -1,7 +1,5 @@
 package com.example.shroudedcompanion.data.repository
 
-import com.example.shroudedcompanion.data.model.CharacterProfile
-import com.example.shroudedcompanion.data.model.CharacterSkills
 import com.example.shroudedcompanion.data.model.MagicFrameDefinition
 import com.example.shroudedcompanion.data.model.MagicGlyphDefinition
 import com.example.shroudedcompanion.data.model.MagicType
@@ -250,7 +248,7 @@ object MagicRepository {
                     id = "glyph_electric_magnetism_attract",
                     name = "Attract",
                     defaultDuration = SpellDuration.ROUNDS,
-                    actionTemplate = "Increase or decrese weight of metallic objects by {potency}",
+                    actionTemplate = "Increase or decrease weight of metallic objects by {potency}",
                     longDescription =                     "▪ Metallic objects are attracted to the magnetic field. 1 Weight value of metallic objects can be held per potency\n" +
                             "▪ Metallic objects (weapons, armor, tools) have their weight value increased or decreased by the potency of the spell, depending on the direction of the field in relation to the character.\n" +
                             "▪ Attract-type magnetic fields repulse each other, but they attract Repulse-type magnetic fields.",
@@ -1088,7 +1086,7 @@ object MagicRepository {
                     id = "glyph_system_programming_data_encrypt",
                     name = "Encrypt",
                     fixedShape = SpellShape(SpellShapeType.SINGLE_TARGET),
-                    actionTemplate = "Encyrpt data with {potency} as code",
+                    actionTemplate = "Encrypt data with {potency} as code",
                     longDescription =                     "▪ Use this glyph to encrypt data. Layers of encryption can be linked between the Write glyph and the data crystal, or linked to a Transmit glyph to encrypt the transmitted data. Data can be encrypted against only overwriting or against both reading and writing.\n" +
                             "▪ Encryption increases the size of the data. Each potency of the encryption increases the data size by 1 MP.\n" +
                             "▪ Encrypted data must be passed through a Decrypt glyph of matching potency to be read or overwritten. Multiple layers of encryption must be decrypted through multiple decryption layers of matching potency in matching order.",

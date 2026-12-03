@@ -14,6 +14,7 @@ import com.example.shroudedcompanion.data.model.EncounterTrait
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.Int
+import androidx.core.content.edit
 
 class EncounterRepository(context: Context) {
     private val prefs: SharedPreferences =
@@ -381,7 +382,7 @@ class EncounterRepository(context: Context) {
                     }
 
                     CharacterAttributes(
-                        rawLevels = if (rawMap.isNotEmpty()) rawMap else CharacterAttributes.defaultRawLevels(),
+                        rawLevels = rawMap.ifEmpty { CharacterAttributes.defaultRawLevels() },
                         currentValues = currentMap
                     )
                 } else CharacterAttributes()
@@ -531,6 +532,6 @@ class EncounterRepository(context: Context) {
             }
             jsonArray.put(obj)
         }
-        prefs.edit().putString(KEY_ENCOUNTERS, jsonArray.toString()).apply()
+        prefs.edit { putString(KEY_ENCOUNTERS, jsonArray.toString()) }
     }
 }

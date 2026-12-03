@@ -12,17 +12,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -123,11 +118,9 @@ fun AttributesSection(
     onCurrentValueChange: (AttributeKey, Int) -> Unit,
     modifier: Modifier = Modifier,
     isEditingBasePostCreation: Boolean = false,
-    onEditingBasePostCreationToggle: (() -> Unit)? = null,
     pinnedPointHeader: (@Composable () -> Unit)? = null
 ) {
     val totalSpent = attributes.getTotalPointsSpent()
-    var postCreationEditWarning by remember { mutableStateOf<String?>(null) }
     var activeHelpTarget by remember { mutableStateOf<AttributeHelpTarget?>(null) }
 
     val isEditingBase = isCreationPhase || isEditingBasePostCreation
@@ -138,96 +131,6 @@ fun AttributesSection(
             pinnedPointHeader()
         } else if (isEditingBase) {
             AttributePointPoolCard(totalSpent = totalSpent)
-        }
-
-        if (postCreationEditWarning != null && isEditingBasePostCreation) {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 12.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
-            ) {
-                Row(
-                    modifier = Modifier.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Warning,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error
-                    )
-                    Spacer(modifier = Modifier.size(8.dp))
-                    Text(
-                        text = postCreationEditWarning!!,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-        }
-
-        if (!isCreationPhase && onEditingBasePostCreationToggle != null) {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 8.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                )
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Base Attributes",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = if (isEditingBasePostCreation) "Editing raw base attributes (Must equal 50 points)."
-                            else "Base values are locked. Tap Edit Base to adjust.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    OutlinedButton(
-                        onClick = {
-                            if (isEditingBasePostCreation) {
-                                // Validate exactly 50 points allocated when finishing edit mode
-                                if (totalSpent != 50) {
-                                    postCreationEditWarning = "Must allocate exactly 50 base attribute points to finish editing! (Currently: $totalSpent/50)"
-                                } else {
-                                    postCreationEditWarning = null
-                                    onEditingBasePostCreationToggle()
-                                }
-                            } else {
-                                postCreationEditWarning = null
-                                onEditingBasePostCreationToggle()
-                            }
-                        },
-                        colors = if (isEditingBasePostCreation) {
-                            ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-                        } else {
-                            ButtonDefaults.outlinedButtonColors()
-                        }
-                    ) {
-                        Icon(
-                            imageVector = if (isEditingBasePostCreation) Icons.Default.Lock else Icons.Default.Edit,
-                            contentDescription = null,
-                            modifier = Modifier.padding(end = 6.dp)
-                        )
-                        Text(if (isEditingBasePostCreation) "Done" else "Edit Base")
-                    }
-                }
-            }
         }
 
         AttributeCategory.entries.forEach { category ->

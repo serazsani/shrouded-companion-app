@@ -69,7 +69,6 @@ fun SkillCard(
     characterSkills: CharacterSkills,
     characterAttributes: CharacterAttributes,
     characterBackground: CharacterBackground,
-    allSelectedPerkIds: Set<String>,
     isCreationPhase: Boolean,
     canSelectMoreSkills: Boolean,
     isExpanded: Boolean,
@@ -534,13 +533,7 @@ fun SkillCard(
                             // For Prelude Skills below Level 5:
                             // User can select/change 1 free Prelude Perk.
                             // Once selected, any OTHER Level 5 perk is locked until skill level >= 5.
-                            val isPerkUnlockedForCreation = if (isPreludePerk) {
-                                true
-                            } else if (skillState.isPreludeSkill && skillState.preludePerkId == null) {
-                                true
-                            } else {
-                                isLevel5Unlocked
-                            }
+                            val isPerkUnlockedForCreation = isPreludePerk || (skillState.isPreludeSkill && skillState.preludePerkId == null) || isLevel5Unlocked
 
                             // Post-creation purchase evaluation:
                             val canBuyPostCreation = !isCreationPhase && !isPerkSelected &&

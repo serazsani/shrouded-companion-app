@@ -81,7 +81,7 @@ data class CharacterAttributes(
             val raw = getRawLevel(key)
             val mod = getModifier(key, scale)
             val finalVal = raw + mod
-            if (finalVal < MIN_ATTRIBUTE_VALUE || finalVal > MAX_ATTRIBUTE_VALUE) {
+            if (finalVal !in MIN_ATTRIBUTE_VALUE..MAX_ATTRIBUTE_VALUE) {
                 return false
             }
         }

@@ -3,7 +3,6 @@ package com.example.shroudedcompanion.data.repository
 import com.example.shroudedcompanion.data.model.AttributeKey
 import com.example.shroudedcompanion.data.model.SkillCategory
 import com.example.shroudedcompanion.data.model.SkillDefinition
-import com.example.shroudedcompanion.data.model.SkillDifficultyModifiers
 import com.example.shroudedcompanion.data.model.SkillPerk
 import kotlin.String
 
@@ -1792,7 +1791,7 @@ object SkillsRepository {
                 SkillPerk(
                     id = "systemprogramming10b",
                     name = "Cryptology",
-                    description = "Your Encryption glyphs (and programs using it) can only be decrypted by Decryption glyphs (or programs) made by a character who also has the Cryptology perk. Your Decryption glyphs can decrypt data encrypted with the Cryptology perk. Additionally, while in Immerison, you can optionally increase or decrease the effective potency of your Encryption and Decryption by up to half your System programming skill level (rounded down), even for those that are part of a chain. You can change the amount by which you alter a glyph’s effective potency once per round.",
+                    description = "Your Encryption glyphs (and programs using it) can only be decrypted by Decryption glyphs (or programs) made by a character who also has the Cryptology perk. Your Decryption glyphs can decrypt data encrypted with the Cryptology perk. Additionally, while in Immersion, you can optionally increase or decrease the effective potency of your Encryption and Decryption by up to half your System programming skill level (rounded down), even for those that are part of a chain. You can change the amount by which you alter a glyph’s effective potency once per round.",
                     levelRequired = 10
                 )
             )
@@ -1997,8 +1996,6 @@ object SkillsRepository {
         )
 
     )
-
-    fun getSkillsByCategory() = ALL_SKILLS.groupBy { it.category }
 
     fun getSkillById(id: String) = ALL_SKILLS.find { it.id == id }
 }

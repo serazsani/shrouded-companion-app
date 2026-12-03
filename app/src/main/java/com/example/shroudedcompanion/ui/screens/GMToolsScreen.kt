@@ -20,14 +20,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Backpack
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -71,6 +73,10 @@ private sealed interface PendingGMExport {
     data class ExportRuneProject(val magicObject: MagicObject) : PendingGMExport
     data class ExportDirectProject(val project: CraftingProject) : PendingGMExport
     data class ExportEncounterPdf(val encounter: EncounterProfile) : PendingGMExport
+    object ExportBlankWeapon : PendingGMExport
+    object ExportBlankTool : PendingGMExport
+    object ExportBlankSpell : PendingGMExport
+    object ExportBlankEncounter : PendingGMExport
 }
 
 fun createProjectFromItem(item: InventoryItem): CraftingProject {
@@ -144,7 +150,6 @@ fun GMToolsScreen(
     onUpdateGMInventory: (List<InventoryItem>) -> Unit,
     onUpdateGMMagicObjects: (List<MagicObject>) -> Unit,
     onCreateEncounter: (EncounterProfile) -> Unit,
-    onUpdateEncounter: (EncounterProfile) -> Unit,
     onDeleteEncounter: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -164,6 +169,7 @@ fun GMToolsScreen(
     // Dialog & UI States for Encounters
     var showCreateEncounterDialog by remember { mutableStateOf(false) }
     var expandedEncounterId by remember { mutableStateOf<String?>(null) }
+    var showBlankItemTypeDialog by remember { mutableStateOf(false) }
 
     // Pending Export Task for PDF Document Creator
     var pendingExport by remember { mutableStateOf<PendingGMExport?>(null) }
@@ -212,6 +218,22 @@ fun GMToolsScreen(
                         PdfExportManager.exportEncounter(context, enc, uri, gmInventory, gmMagicObjects)
                         Toast.makeText(context, "Exported encounter ${enc.name} to PDF!", Toast.LENGTH_SHORT).show()
                     }
+                    is PendingGMExport.ExportBlankWeapon -> {
+                        PdfExportManager.exportBlankWeapon(context, uri)
+                        Toast.makeText(context, "Exported blank weapon form to PDF!", Toast.LENGTH_SHORT).show()
+                    }
+                    is PendingGMExport.ExportBlankTool -> {
+                        PdfExportManager.exportBlankTool(context, uri)
+                        Toast.makeText(context, "Exported blank tool form to PDF!", Toast.LENGTH_SHORT).show()
+                    }
+                    is PendingGMExport.ExportBlankSpell -> {
+                        PdfExportManager.exportBlankSpell(context, uri)
+                        Toast.makeText(context, "Exported blank spell form to PDF!", Toast.LENGTH_SHORT).show()
+                    }
+                    is PendingGMExport.ExportBlankEncounter -> {
+                        PdfExportManager.exportBlankEncounter(context, uri)
+                        Toast.makeText(context, "Exported blank encounter form to PDF!", Toast.LENGTH_SHORT).show()
+                    }
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -249,6 +271,26 @@ fun GMToolsScreen(
         pendingExport = PendingGMExport.ExportEncounterPdf(enc)
         val safeName = enc.name.lowercase().replace(" ", "_").replace(Regex("[^a-z0-9_]"), "")
         createDocumentLauncher.launch("${safeName}_card.pdf")
+    }
+
+    fun launchExportBlankWeapon() {
+        pendingExport = PendingGMExport.ExportBlankWeapon
+        createDocumentLauncher.launch("blank_weapon_card.pdf")
+    }
+
+    fun launchExportBlankTool() {
+        pendingExport = PendingGMExport.ExportBlankTool
+        createDocumentLauncher.launch("blank_tool_card.pdf")
+    }
+
+    fun launchExportBlankMagic() {
+        pendingExport = PendingGMExport.ExportBlankSpell
+        createDocumentLauncher.launch("blank_spell_card.pdf")
+    }
+
+    fun launchExportBlankEncounter() {
+        pendingExport = PendingGMExport.ExportBlankEncounter
+        createDocumentLauncher.launch("blank_encounter_card.pdf")
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -316,10 +358,10 @@ fun GMToolsScreen(
                                     )
                                 }
 
-                                Button(onClick = { showCategoryDialogForItems = true }) {
-                                    Icon(imageVector = Icons.Default.Add, contentDescription = "Add Item", modifier = Modifier.size(16.dp))
+                                Button(onClick = { showBlankItemTypeDialog = true }) {
+                                    Icon(imageVector = Icons.Default.Download, contentDescription = "Export Blank Form", modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("New Item")
+                                    Text("Export Blank Form")
                                 }
                             }
                         }
@@ -353,7 +395,7 @@ fun GMToolsScreen(
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = "Tap 'New Item' or '+' below to build GM weapons, armor, shields, batteries, tools, or loot.",
+                                        text = "Tap '+' at the bottom left to build GM weapons, armor, shields, batteries, tools, or loot.",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -464,10 +506,10 @@ fun GMToolsScreen(
                                     )
                                 }
 
-                                Button(onClick = { showCreateMagicDialog = true }) {
-                                    Icon(imageVector = Icons.Default.Add, contentDescription = "Create", modifier = Modifier.size(16.dp))
+                                Button(onClick = { launchExportBlankMagic() }) {
+                                    Icon(imageVector = Icons.Default.Download, contentDescription = "Export Blank Form", modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("New Spell/Rune")
+                                    Text("Export Blank Form")
                                 }
                             }
                         }
@@ -501,7 +543,7 @@ fun GMToolsScreen(
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = "Tap 'New Spell/Rune' to construct spells or runes with any magic skill, frame, or glyph unlocked.",
+                                        text = "Tap '+' at the bottom left to construct spells or runes with any magic skill, frame, or glyph unlocked.",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -604,11 +646,11 @@ fun GMToolsScreen(
                                 }
 
                                 Button(
-                                    onClick = { showCreateEncounterDialog = true }
+                                    onClick = { launchExportBlankEncounter() }
                                 ) {
-                                    Icon(imageVector = Icons.Default.PersonAdd, contentDescription = "New Encounter", modifier = Modifier.size(16.dp))
+                                    Icon(imageVector = Icons.Default.Download, contentDescription = "Export Blank Form", modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("New Creature/NPC")
+                                    Text("Export Blank Form")
                                 }
                             }
                         }
@@ -642,7 +684,7 @@ fun GMToolsScreen(
                                     )
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Text(
-                                        text = "Tap 'New Creature/NPC' or '+' below to build animals, constructs, or NPCs.",
+                                        text = "Tap '+' at the bottom left to build animals, constructs, or NPCs.",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -704,12 +746,15 @@ fun GMToolsScreen(
             }
         }
 
-        // Floating Action Button at Bottom Left for Item or Encounter Creation
-        if (selectedTabIndex == 0 || selectedTabIndex == 2) {
+        // Floating Action Button at Bottom Left for Item, Magic, or Encounter Creation
+        if (selectedTabIndex in 0..2) {
             FloatingActionButton(
                 onClick = {
-                    if (selectedTabIndex == 0) showCategoryDialogForItems = true
-                    else showCreateEncounterDialog = true
+                    when (selectedTabIndex) {
+                        0 -> showCategoryDialogForItems = true
+                        1 -> showCreateMagicDialog = true
+                        2 -> showCreateEncounterDialog = true
+                    }
                 },
                 modifier = Modifier
                     .align(Alignment.BottomStart)
@@ -721,6 +766,30 @@ fun GMToolsScreen(
                 )
             }
         }
+    }
+
+    if (showBlankItemTypeDialog) {
+        AlertDialog(
+            onDismissRequest = { showBlankItemTypeDialog = false },
+            title = { Text("Export Blank Item Form") },
+            text = { Text("Select the item form type to export:") },
+            confirmButton = {
+                Button(onClick = {
+                    showBlankItemTypeDialog = false
+                    launchExportBlankWeapon()
+                }) {
+                    Text("Weapon Form")
+                }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = {
+                    showBlankItemTypeDialog = false
+                    launchExportBlankTool()
+                }) {
+                    Text("Tool Form")
+                }
+            }
+        )
     }
 
     // Dialogs for Item Submenu

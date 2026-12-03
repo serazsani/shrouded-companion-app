@@ -7,7 +7,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -64,7 +63,6 @@ enum class ExportCategory(val displayName: String) {
     PROJECT("Project")
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ExportScreen(uiState: MainUiState) {
     val context = LocalContext.current
@@ -90,8 +88,7 @@ fun ExportScreen(uiState: MainUiState) {
                         ExportCategory.PROJECT -> PdfExportManager.exportBlankProject(context, uri)
                     }
                 } else {
-                    val item = pendingExportItem
-                    when (item) {
+                    when (val item = pendingExportItem) {
                         is CharacterProfile -> {
                             PdfExportManager.exportCharacter(
                                 context = context,
@@ -419,7 +416,7 @@ private fun ToolExportRow(
     item: InventoryItem,
     onExportClick: () -> Unit
 ) {
-    val skillIds = if (item.toolSkillIds.isNotEmpty()) item.toolSkillIds else listOfNotNull(item.associatedSkillId)
+    val skillIds = item.toolSkillIds.ifEmpty { listOfNotNull(item.associatedSkillId) }
     val primarySkill = skillIds.firstOrNull()?.let { sId -> SkillsRepository.getSkillById(sId)?.name } ?: "None"
     val stats = if (item.toolSize != null) {
         val selectedTraits = item.selectedTraitIds.mapNotNull { tId -> ToolRepository.ALL_TOOL_TRAITS.find { it.id == tId } }

@@ -1,17 +1,13 @@
 package com.example.shroudedcompanion.ui.components
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -43,16 +39,17 @@ fun MagicSection(
     onUpdateMagicObjects: (List<MagicObject>) -> Unit,
     onCreateCraftingProject: (CraftingProject) -> Unit,
     allInventory: List<InventoryItem> = emptyList(),
+    showCreateDialog: Boolean = false,
+    onDismissCreateDialog: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var expandedMagicId by remember { mutableStateOf<String?>(null) }
-    var showCreateDialog by remember { mutableStateOf(false) }
     var repairOverloadedTarget by remember { mutableStateOf<MagicObject?>(null) }
 
     fun handleCreateMagicObject(newObj: MagicObject) {
         val updatedList = magicObjects + newObj
         onUpdateMagicObjects(updatedList)
-        showCreateDialog = false
+        onDismissCreateDialog()
     }
 
     fun handleDeleteMagicObject(objId: String) {
@@ -75,43 +72,6 @@ fun MagicSection(
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 12.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-            )
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Magic & Spells",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "Known Spells & Runes: ${magicObjects.size}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Button(onClick = { showCreateDialog = true }) {
-                    Icon(imageVector = Icons.Default.Add, contentDescription = "Create", modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("New Spell/Rune")
-                }
-            }
-        }
-
         if (magicObjects.isEmpty()) {
             Card(
                 modifier = Modifier
@@ -141,7 +101,7 @@ fun MagicSection(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Tap 'New Spell/Rune' to construct a spell or rune from your learned Magic skills, frames, and glyphs.",
+                        text = "Tap '+' at the bottom left to construct a spell or rune from your learned Magic skills, frames, and glyphs.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -220,9 +180,9 @@ fun MagicSection(
             },
             onCreateProject = { newProject ->
                 onCreateCraftingProject(newProject)
-                showCreateDialog = false
+                onDismissCreateDialog()
             },
-            onDismissRequest = { showCreateDialog = false }
+            onDismissRequest = { onDismissCreateDialog() }
         )
     }
 

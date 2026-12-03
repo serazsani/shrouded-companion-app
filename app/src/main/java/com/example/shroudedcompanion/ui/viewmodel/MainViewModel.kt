@@ -329,18 +329,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(gmMagicObjects = newMagic) }
     }
 
-    fun updateGMCraftingProjects(newProjects: List<CraftingProject>) {
-        repository.saveGMCraftingProjects(newProjects)
-        _uiState.update { it.copy(gmCraftingProjects = newProjects) }
-    }
-
     fun createEncounter(encounter: EncounterProfile) {
-        encounterRepository.saveEncounter(encounter)
-        val updated = encounterRepository.getAllEncounters()
-        _uiState.update { it.copy(encounters = updated) }
-    }
-
-    fun updateEncounter(encounter: EncounterProfile) {
         encounterRepository.saveEncounter(encounter)
         val updated = encounterRepository.getAllEncounters()
         _uiState.update { it.copy(encounters = updated) }

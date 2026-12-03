@@ -4,7 +4,6 @@ import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -69,12 +68,11 @@ import com.example.shroudedcompanion.data.model.MagicObject
 import com.example.shroudedcompanion.data.model.MagicType
 import com.example.shroudedcompanion.data.model.NpcRules
 import com.example.shroudedcompanion.data.model.SkillCategory
-import com.example.shroudedcompanion.data.model.SkillDifficultyModifiers
 import com.example.shroudedcompanion.data.repository.ArmorRepository
 import com.example.shroudedcompanion.data.repository.EncounterRepository
 import com.example.shroudedcompanion.data.repository.SkillsRepository
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateEncounterDialog(
     gmInventory: List<InventoryItem>,

@@ -196,7 +196,6 @@ fun ShroudedCompanionApp(viewModel: MainViewModel = viewModel()) {
                                 onUpdateGMInventory = { newInv -> viewModel.updateGMInventory(newInv) },
                                 onUpdateGMMagicObjects = { newMagic -> viewModel.updateGMMagicObjects(newMagic) },
                                 onCreateEncounter = { newEnc -> viewModel.createEncounter(newEnc) },
-                                onUpdateEncounter = { updatedEnc -> viewModel.updateEncounter(updatedEnc) },
                                 onDeleteEncounter = { id -> viewModel.deleteEncounter(id) }
                             )
                         }

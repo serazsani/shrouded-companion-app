@@ -148,7 +148,7 @@ fun InscribeRuneDialog(
                 if (availableRunes.isEmpty()) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "No matching unassigned permanent runes available. (Must fit remaining capacity ${remainingCapacity} and match weapon instant duration rules).",
+                        text = "No matching unassigned permanent runes available. (Must fit remaining capacity $remainingCapacity and match weapon instant duration rules).",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

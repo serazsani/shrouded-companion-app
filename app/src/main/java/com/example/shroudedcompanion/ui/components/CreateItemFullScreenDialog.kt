@@ -4,7 +4,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -82,7 +81,7 @@ import com.example.shroudedcompanion.data.repository.SkillsRepository
 import com.example.shroudedcompanion.data.repository.ToolRepository
 import com.example.shroudedcompanion.data.repository.WeaponsRepository
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateItemFullScreenDialog(
     category: ItemCategory,
@@ -123,7 +122,7 @@ fun CreateItemFullScreenDialog(
         SkillsRepository.ALL_SKILLS.filter { it.category != SkillCategory.COMBAT && it.category != SkillCategory.MAGIC }
     }
     var selectedToolSkillIds by remember {
-        mutableStateOf<List<String>>(if (nonCombatNonMagicSkills.isNotEmpty()) listOf(nonCombatNonMagicSkills.first().id) else emptyList())
+        mutableStateOf(if (nonCombatNonMagicSkills.isNotEmpty()) listOf(nonCombatNonMagicSkills.first().id) else emptyList())
     }
 
     // Elemental DR Point Allocations (for Soft Armor / Shields)
@@ -213,9 +212,9 @@ fun CreateItemFullScreenDialog(
         } else null
     }
 
-    val availableElementalDrPool = when {
-        category == ItemCategory.ARMOR_SHIELDS && !isShieldChoice -> calculatedArmorStats?.elementalDrPool ?: 0
-        category == ItemCategory.ARMOR_SHIELDS && isShieldChoice -> calculatedShieldStats?.elementalDrPool ?: 0
+    val availableElementalDrPool = when (category) {
+        ItemCategory.ARMOR_SHIELDS if !isShieldChoice -> calculatedArmorStats?.elementalDrPool ?: 0
+        ItemCategory.ARMOR_SHIELDS if isShieldChoice -> calculatedShieldStats?.elementalDrPool ?: 0
         else -> 0
     }
 
@@ -225,8 +224,8 @@ fun CreateItemFullScreenDialog(
     fun buildItem(): InventoryItem {
         val finalName = if (category == ItemCategory.BATTERIES) autoBatteryName else name.trim()
 
-        return when {
-            category == ItemCategory.WEAPONS && calculatedWeaponStats != null -> {
+        return when (category) {
+            ItemCategory.WEAPONS if calculatedWeaponStats != null -> {
                 InventoryItem(
                     name = finalName,
                     category = ItemCategory.WEAPONS,
@@ -244,8 +243,7 @@ fun CreateItemFullScreenDialog(
                     craftCost = calculatedWeaponStats.craftCost
                 )
             }
-
-            category == ItemCategory.ARMOR_SHIELDS && !isShieldChoice && calculatedArmorStats != null -> {
+            ItemCategory.ARMOR_SHIELDS if !isShieldChoice && calculatedArmorStats != null -> {
                 val dr = DamageReduction(
                     physical = calculatedArmorStats.physicalDr,
                     universal = calculatedArmorStats.universalDr,
@@ -270,8 +268,7 @@ fun CreateItemFullScreenDialog(
                     craftCost = calculatedArmorStats.craftCost
                 )
             }
-
-            category == ItemCategory.ARMOR_SHIELDS && isShieldChoice && calculatedShieldStats != null -> {
+            ItemCategory.ARMOR_SHIELDS if isShieldChoice && calculatedShieldStats != null -> {
                 val dr = DamageReduction(
                     fire = drFire,
                     ice = drIce,
@@ -296,8 +293,7 @@ fun CreateItemFullScreenDialog(
                     craftCost = calculatedShieldStats.craftCost
                 )
             }
-
-            category == ItemCategory.BATTERIES && calculatedBatteryStats != null -> {
+            ItemCategory.BATTERIES if calculatedBatteryStats != null -> {
                 InventoryItem(
                     name = finalName,
                     category = ItemCategory.BATTERIES,
@@ -313,8 +309,7 @@ fun CreateItemFullScreenDialog(
                     craftCost = calculatedBatteryStats.craftCost
                 )
             }
-
-            category == ItemCategory.ACCESSORIES && calculatedAccessoryStats != null -> {
+            ItemCategory.ACCESSORIES if calculatedAccessoryStats != null -> {
                 InventoryItem(
                     name = finalName,
                     category = ItemCategory.ACCESSORIES,
@@ -328,8 +323,7 @@ fun CreateItemFullScreenDialog(
                     craftCost = calculatedAccessoryStats.craftCost
                 )
             }
-
-            category == ItemCategory.TOOLS && calculatedToolStats != null -> {
+            ItemCategory.TOOLS if calculatedToolStats != null -> {
                 val extraCount = selectedToolTraits.count { it.allowsExtraSkill }
                 val requiredSkillsCount = 1 + extraCount
                 val effectiveSkills = selectedToolSkillIds.take(requiredSkillsCount).ifEmpty {
@@ -352,7 +346,6 @@ fun CreateItemFullScreenDialog(
                     craftCost = calculatedToolStats.craftCost
                 )
             }
-
             else -> {
                 val weightVal = if (category == ItemCategory.ACCESSORIES || category == ItemCategory.TOOLS) 0 else (weightText.toIntOrNull() ?: 0)
                 val valueVal = valueText.toIntOrNull() ?: 0

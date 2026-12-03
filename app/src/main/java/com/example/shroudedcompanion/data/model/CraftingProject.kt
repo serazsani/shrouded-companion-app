@@ -16,6 +16,5 @@ data class CraftingProject(
     val associatedItem: InventoryItem? = null,
     val createdAt: Long = System.currentTimeMillis()
 ) {
-    val isRepair: Boolean get() = projectType != CraftingProjectType.CREATION
     val isCompleted: Boolean get() = progress >= cv
 }

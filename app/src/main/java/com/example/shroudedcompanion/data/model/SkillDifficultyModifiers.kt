@@ -73,7 +73,7 @@ object SkillDifficultyModifiers {
 
         val scienceState = characterSkills.getSkillState("science")
         val isScience5bActive = scienceState.selectedPerkIds.contains("science5b") && scienceState.science5bTargetSkillId == skill.id
-        val minAllowed = if (isScience5bActive) 0.5 else 0.1
+        val minAllowed = if (isScience5bActive) 0.5 else 0.5
 
         return finalDiff.coerceAtLeast(minAllowed)
     }
