@@ -47,7 +47,6 @@ import com.example.shroudedcompanion.data.model.MagicType
 import com.example.shroudedcompanion.data.model.SpellRange
 import com.example.shroudedcompanion.data.model.WeaponDamageType
 import com.example.shroudedcompanion.data.model.WeaponSize
-import com.example.shroudedcompanion.data.model.WeaponStats
 import com.example.shroudedcompanion.data.model.WeaponType
 import com.example.shroudedcompanion.data.repository.ArmorRepository
 import com.example.shroudedcompanion.data.repository.MagicRepository
@@ -125,22 +124,30 @@ fun CombatSection(
     // Carry & Encumbrance calculations
     val hasEnd5a = trainedPerkIds.contains("end5a")
     val hasEnd10a = trainedPerkIds.contains("end10a")
-    val carryCapacity = str + (if (hasEnd5a) endSkillLevel / 2 else 0) + (if (hasEnd10a) str else 0)
+    val armorCarryBonus = remember(character.inventory) {
+        character.inventory
+            .filter { it.isEquipped && it.category == ItemCategory.ARMOR_SHIELDS && it.armorType != null }
+            .sumOf { item ->
+                val traits = item.selectedTraitIds.mapNotNull { tId -> ArmorRepository.ALL_ARMOR_TRAITS.find { it.id == tId } }
+                traits.sumOf { it.carryModifier }
+            }
+    }
+    val carryCapacity = str + (if (hasEnd5a) endSkillLevel / 2 else 0) + (if (hasEnd10a) str else 0) + armorCarryBonus
 
     val totalEquippedWeight = remember(character.inventory) {
         character.inventory
             .filter { it.isEquipped && it.attachedItemId == null }
             .sumOf { item ->
-                val baseW = when {
-                    item.category == ItemCategory.WEAPONS && item.weaponType != null && item.weaponSize != null -> {
+                val baseW = when (item.category) {
+                    ItemCategory.WEAPONS if item.weaponType != null && item.weaponSize != null -> {
                         val traits = item.selectedTraitIds.mapNotNull { tId -> WeaponsRepository.ALL_WEAPON_TRAITS.find { it.id == tId } }
                         WeaponsRepository.calculateWeaponStats(item.weaponType, item.weaponSize, item.weaponDamageType, item.tier, traits).weight
                     }
-                    item.category == ItemCategory.ARMOR_SHIELDS && item.armorType != null -> {
+                    ItemCategory.ARMOR_SHIELDS if item.armorType != null -> {
                         val traits = item.selectedTraitIds.mapNotNull { tId -> ArmorRepository.ALL_ARMOR_TRAITS.find { it.id == tId } }
                         ArmorRepository.calculateArmorStats(item.armorType, item.tier, traits).weight
                     }
-                    item.category == ItemCategory.ARMOR_SHIELDS && item.shieldSize != null -> {
+                    ItemCategory.ARMOR_SHIELDS if item.shieldSize != null -> {
                         val traits = item.selectedTraitIds.mapNotNull { tId -> ArmorRepository.ALL_SHIELD_TRAITS.find { it.id == tId } }
                         ArmorRepository.calculateShieldStats(item.shieldSize, item.tier, traits).weight
                     }
@@ -721,7 +728,7 @@ fun CombatSection(
             )
         } else {
             equippedWeapons.forEach { weapon ->
-                val installedRunes = character.magicObjects.filter { it.type == MagicType.RUNE && (it.attachedItemId == weapon.id || weapon.installedRuneIds.contains(it.id)) }
+                val installedRunes = WeaponsRepository.getInstalledRunes(weapon, character.magicObjects)
                 val weaponStats = if (weapon.weaponType != null && weapon.weaponSize != null) {
                     WeaponsRepository.calculateWeaponStats(
                         type = weapon.weaponType,

@@ -798,8 +798,12 @@ fun CreateItemFullScreenDialog(
                                 } else "None"
                                 Text(text = "Damage: ${stats.damage}${if (stats.damageType != null) " (${stats.damageType.displayName})" else ""}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
                                 Text(text = "Weight: ${stats.weight}", style = MaterialTheme.typography.bodySmall)
-                                Text(text = "Range: ${stats.range} m", style = MaterialTheme.typography.bodySmall)
+                                Text(text = "Range: ${WeaponsRepository.formatWeaponRange(weaponType, stats.range)}", style = MaterialTheme.typography.bodySmall)
                                 Text(text = "Rune Capacity: ${stats.runeCapacity}", style = MaterialTheme.typography.bodySmall)
+                                if (weaponType == WeaponType.BALLISTIC) {
+                                    val ballisticMp = WeaponsRepository.calculateBallisticMpCost(weaponSize, selectedWeaponTraits)
+                                    Text(text = "Built-In MP per Shot: $ballisticMp MP", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.tertiary)
+                                }
                                 Text(text = "Battery Slots: $batteryFormatted", style = MaterialTheme.typography.bodySmall)
                                 Text(text = "Crafting: DC ${stats.dc} | CV ${stats.cv}", style = MaterialTheme.typography.bodySmall)
                                 Text(text = "Costs: Craft ${stats.craftCost} Ł | Buy ${stats.buyCost} Ł", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)

@@ -16,6 +16,7 @@ data class ArmorTrait(
     val runeCapacityModifier: Int = 0,
     val batterySlotIncrease: Int = 0,
     val batterySizeIncrease: Int = 0,
+    val carryModifier: Int = 0,
     val cvModifier: Int = 0,
     val dcModifier: Int = 0,
     val craftCostModifier: Double = 0.0,

@@ -408,9 +408,7 @@ fun EncounterCard(
                             )
                         } else null
 
-                        val weaponRunes = gmMagicObjects.filter { rune ->
-                            rune.type == MagicType.RUNE && (rune.attachedItemId == assignedWeapon.id || assignedWeapon.installedRuneIds.contains(rune.id))
-                        }
+                        val weaponRunes = WeaponsRepository.getInstalledRunes(assignedWeapon, gmMagicObjects)
                         val weaponRuneDmg = weaponRunes.sumOf { rune ->
                             val gDef = MagicRepository.ALL_MAGIC_FRAMES.flatMap { f -> f.glyphs }.find { g -> g.id == rune.glyphId && g.damageType != null }
                             if (gDef != null) rune.potency else 0

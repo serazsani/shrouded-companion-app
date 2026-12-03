@@ -120,6 +120,7 @@ object ArmorRepository {
             description = "The armor increases the wearer’s Carry by 1.",
             category = ArmorTraitCategory.STANDARD,
             applicableToHard = false,
+            carryModifier = 1,
             allowMultiple = true,
             cvModifier = 50,
             dcModifier = 3,
@@ -194,7 +195,7 @@ object ArmorRepository {
         ),
         ArmorTrait(
             id = "armor_lunamoth_silk",
-            name = "Lunamoth silk",
+            name = "Lunamoth silk (material)",
             description = "Rune magic costs and binding requirements are halved. This does not affect the crafting cost of the runes, only the magic energy or binding required to use them.",
             category = ArmorTraitCategory.MASTERWORK,
             applicableToHard = false,
@@ -205,7 +206,7 @@ object ArmorRepository {
         ),
         ArmorTrait(
             id = "armor_faux_drakeskin",
-            name = "Faux drakeskin",
+            name = "Faux drakeskin (material)",
             description = "The armor provides additional Universal DR (applied to all damage except Internal and Psychic) based on category. Decent: 1, Great: 2, Top Tier: 3.",
             category = ArmorTraitCategory.MASTERWORK,
             applicableToHard = false,
@@ -217,7 +218,7 @@ object ArmorRepository {
         ),
         ArmorTrait(
             id = "armor_godweave",
-            name = "Godweave",
+            name = "Godweave (material)",
             description = "All Resistance checks against conditions applied by weapons and magic gain 1 Advantage. Additionally, gain 1 Advantage on all ER rolls.",
             category = ArmorTraitCategory.MASTERWORK,
             applicableToHard = false,
@@ -251,7 +252,7 @@ object ArmorRepository {
         ),
         ArmorTrait(
             id = "armor_moonsilver",
-            name = "Moonsilver",
+            name = "Moonsilver (material)",
             description = "Rune magic costs and binding requirements are halved. This does not affect the crafting cost of the runes, only the magic energy or binding required to use them. The armor is also considered to have 1 level of the Grounded trait. Weight -1.",
             category = ArmorTraitCategory.MASTERWORK,
             applicableToSoft = false,
@@ -263,7 +264,7 @@ object ArmorRepository {
         ),
         ArmorTrait(
             id = "armor_shadesteel",
-            name = "Shadesteel",
+            name = "Shadesteel (material)",
             description = "Indestructible: the armor cannot gain the Damaged or Broken status. The armor has a permanent, undisruptable Shadow>Absorb glyph with potency equal to tier level and provides Light DR equal to this potency. The armor is also considered to have the Critical Protection trait. Weight +1, physical DR +2.",
             category = ArmorTraitCategory.MASTERWORK,
             applicableToSoft = false,

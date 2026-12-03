@@ -768,12 +768,15 @@ fun CreateMagicObjectDialog(
                     color = MaterialTheme.colorScheme.primary
                 )
                 Spacer(modifier = Modifier.height(4.dp))
+                val availableDurations = remember(selectedGlyph) {
+                    SpellDuration.entries.filter { it.ordinal >= selectedGlyph.defaultDuration.ordinal }
+                }
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    SpellDuration.entries.forEach { duration ->
+                    availableDurations.forEach { duration ->
                         val isSelected = selectedDuration == duration
                         Card(
                             modifier = Modifier.clickable { selectedDuration = duration },

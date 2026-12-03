@@ -30,8 +30,9 @@ data class MagicObject(
     val shortDescription: String = "",
     val longDescription: String = "",
     val userComment: String = "",
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val overrideMpCost: Int? = null
 ) {
     val complexity: Int get() = dc
-    val mpCost: Int get() = maxOf(1, ceil(sv / 5.0).toInt())
+    val mpCost: Int get() = overrideMpCost ?: maxOf(1, ceil(sv / 5.0).toInt())
 }

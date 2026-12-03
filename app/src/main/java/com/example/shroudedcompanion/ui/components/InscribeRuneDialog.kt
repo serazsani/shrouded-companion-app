@@ -113,12 +113,25 @@ fun InscribeRuneDialog(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(text = rune.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                                    Text(text = "Complexity: ${rune.complexity} | SV: ${rune.sv}", style = MaterialTheme.typography.bodySmall)
+                                    if (rune.id.startsWith("ballistic_mock_rune_")) {
+                                        Text(text = "Built-In Rune • ${rune.mpCost} MP per shot", style = MaterialTheme.typography.bodySmall)
+                                    } else {
+                                        Text(text = "Complexity: ${rune.complexity} | SV: ${rune.sv}", style = MaterialTheme.typography.bodySmall)
+                                    }
                                 }
-                                OutlinedButton(onClick = { onRemoveRune(rune) }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Remove", modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Remove", color = MaterialTheme.colorScheme.error)
+                                if (!rune.id.startsWith("ballistic_mock_rune_")) {
+                                    OutlinedButton(onClick = { onRemoveRune(rune) }) {
+                                        Icon(Icons.Default.Delete, contentDescription = "Remove", modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Remove", color = MaterialTheme.colorScheme.error)
+                                    }
+                                } else {
+                                    Text(
+                                        text = "Built-in",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 8.dp)
+                                    )
                                 }
                             }
                         }

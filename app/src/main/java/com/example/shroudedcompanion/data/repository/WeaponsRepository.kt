@@ -1,8 +1,14 @@
 package com.example.shroudedcompanion.data.repository
 
+import android.content.ClipData
 import com.example.shroudedcompanion.data.model.BatterySize
 import com.example.shroudedcompanion.data.model.CalculatedWeaponStats
+import com.example.shroudedcompanion.data.model.InventoryItem
 import com.example.shroudedcompanion.data.model.ItemTier
+import com.example.shroudedcompanion.data.model.MagicObject
+import com.example.shroudedcompanion.data.model.MagicType
+import com.example.shroudedcompanion.data.model.RuneType
+import com.example.shroudedcompanion.data.model.SpellRange
 import com.example.shroudedcompanion.data.model.WeaponDamageType
 import com.example.shroudedcompanion.data.model.WeaponSize
 import com.example.shroudedcompanion.data.model.WeaponStats
@@ -222,6 +228,7 @@ object WeaponsRepository {
             description = "Can only be applied to bows. Increases range by +50%.",
             category = WeaponTraitCategory.STANDARD,
             associatedTypes = listOf(WeaponType.BOW),
+            rangePercentModifier = 0.5,
             cvModifier = 50,
             dcModifier = 3,
             craftCostModifier = 0.15,
@@ -268,6 +275,9 @@ object WeaponsRepository {
             description = "The weapon has +50% range and deals +⅓ base damage, but the MP cost per shot increases by 2/3/5.",
             category = WeaponTraitCategory.STANDARD,
             associatedTypes = listOf(WeaponType.BALLISTIC),
+            rangePercentModifier = 0.5,
+            damagePercentModifier = 0.33,
+            mpPerShotIncrease = 1.0,
             allowMultiple = true,
             cvModifier = 20,
             dcModifier = 2,
@@ -325,6 +335,7 @@ object WeaponsRepository {
             description = "Indestructible: the weapon cannot gain the Damaged or Broken status. The weapon has a permanent, undisruptable Shadow>Absorb glyph with potency equal to tier level. Base weight increases by +1 and base damage increases by ⅓ of the original value.",
             category = WeaponTraitCategory.MASTERWORK,
             associatedTypes = listOf(WeaponType.MELEE, WeaponType.UNARMED, WeaponType.BOW, WeaponType.CROSSBOW, WeaponType.DART_GUN),
+            damagePercentModifier = 0.33,
             weightModifier = 1,
             cvModifier = 200,
             dcModifier = 10,
@@ -337,6 +348,7 @@ object WeaponsRepository {
             description = "Indestructible: the weapon cannot gain the Damaged or Broken status. The weapon has a permanent, undisruptable Shadow>Absorb glyph with potency equal to tier level. Attacks with this weapon apply this Absorb on any target hit as a separate spell effect. Base weight increases by +1, and ballistic weapons increase base damage by ⅓ of the original value.",
             category = WeaponTraitCategory.MASTERWORK,
             associatedTypes = listOf(WeaponType.ENERGY, WeaponType.BALLISTIC, WeaponType.MAGIC),
+            damagePercentModifier = 0.33,
             weightModifier = 1,
             cvModifier = 200,
             dcModifier = 10,
@@ -439,6 +451,7 @@ object WeaponsRepository {
             description = "Can only be applied to Ballistic Weapons. The MP per shot is reduced by 50%.",
             category = WeaponTraitCategory.MASTERWORK,
             associatedTypes = listOf(WeaponType.BALLISTIC),
+            mpPerShotDecrease = 0.5,
             cvModifier = 100,
             dcModifier = 5,
             craftCostModifier = 0.3,
@@ -643,33 +656,50 @@ object WeaponsRepository {
                         weight = if (tier == ItemTier.MAKESHIFT) 1 else 2
                         batterySlots = mapOf(BatterySize.SMALL to 1)
                         damage = when (tier) {
-                            ItemTier.MAKESHIFT -> 1
-                            ItemTier.BASIC -> 2
-                            ItemTier.DECENT -> 3
-                            ItemTier.GREAT -> 4
-                            ItemTier.TOP_TIER -> 6
+                            ItemTier.MAKESHIFT -> 3
+                            ItemTier.BASIC -> 5
+                            ItemTier.DECENT -> 7
+                            ItemTier.GREAT -> 10
+                            ItemTier.TOP_TIER -> 15
+                        }
+                        range = when (tier) {
+                            ItemTier.MAKESHIFT -> 20
+                            ItemTier.BASIC, ItemTier.DECENT, ItemTier.GREAT -> 25
+                            ItemTier.TOP_TIER -> 30
                         }
                     }
                     WeaponSize.TWO_HANDED -> {
                         weight = if (tier == ItemTier.MAKESHIFT) 2 else 3
                         batterySlots = mapOf(BatterySize.MEDIUM to 1)
                         damage = when (tier) {
-                            ItemTier.MAKESHIFT -> 2
-                            ItemTier.BASIC -> 3
-                            ItemTier.DECENT -> 4
-                            ItemTier.GREAT -> 6
-                            ItemTier.TOP_TIER -> 8
+                            ItemTier.MAKESHIFT -> 4
+                            ItemTier.BASIC -> 7
+                            ItemTier.DECENT -> 10
+                            ItemTier.GREAT -> 14
+                            ItemTier.TOP_TIER -> 20
+                        }
+                        range = when (tier) {
+                            ItemTier.MAKESHIFT -> 30
+                            ItemTier.BASIC, ItemTier.DECENT -> 35
+                            ItemTier.GREAT -> 40
+                            ItemTier.TOP_TIER -> 45
                         }
                     }
                     WeaponSize.HEAVY -> {
                         weight = if (tier == ItemTier.MAKESHIFT) 3 else 5
                         batterySlots = mapOf(BatterySize.LARGE to 1)
                         damage = when (tier) {
-                            ItemTier.MAKESHIFT -> 4
-                            ItemTier.BASIC -> 5
-                            ItemTier.DECENT -> 6
-                            ItemTier.GREAT -> 8
-                            ItemTier.TOP_TIER -> 12
+                            ItemTier.MAKESHIFT -> 6
+                            ItemTier.BASIC -> 10
+                            ItemTier.DECENT -> 14
+                            ItemTier.GREAT -> 18
+                            ItemTier.TOP_TIER -> 25
+                        }
+                        range = when (tier) {
+                            ItemTier.MAKESHIFT -> 40
+                            ItemTier.BASIC, ItemTier.DECENT -> 45
+                            ItemTier.GREAT -> 50
+                            ItemTier.TOP_TIER -> 60
                         }
                     }
                 }
@@ -842,12 +872,16 @@ object WeaponsRepository {
         var traitBatterySizeIncrease = 0
         var traitCraftCostModifier = 1.0
         var traitBuyCostModifier = 1.0
+        var traitDmgPercentModifier = 1.0
+        var traitRangePercentModifier = 1.0
 
         for (trait in selectedTraits) {
             totalDamage += trait.damageModifier
+            traitDmgPercentModifier += trait.damagePercentModifier
             totalWeight += trait.weightModifier
             totalRuneCapacity += trait.runeCapacityModifier
             totalRange += trait.rangeModifier
+            traitRangePercentModifier += trait.rangePercentModifier
             traitBatterySlotIncrease += trait.batterySlotIncrease
             traitBatterySizeIncrease += trait.batterySizeIncrease
             totalDc += trait.dcModifier
@@ -861,6 +895,9 @@ object WeaponsRepository {
             slotIncrease = traitBatterySlotIncrease,
             sizeIncrease = traitBatterySizeIncrease
         )
+
+        totalRange = (totalRange * traitRangePercentModifier).toInt()
+        totalDamage = (totalDamage * traitDmgPercentModifier).toInt()
 
         val totalCraftCost = ceil(base.craftCost.toDouble() * traitCraftCostModifier).toInt()
         val totalBuyCost = ceil(base.buyCost.toDouble() * traitBuyCostModifier).toInt()
@@ -878,5 +915,79 @@ object WeaponsRepository {
             craftCost = max(0, totalCraftCost),
             buyCost = max(0, totalBuyCost)
         )
+    }
+
+    fun formatWeaponRange(
+        weaponType: WeaponType?,
+        shortRange: Int,
+        attachedRunes: List<MagicObject> = emptyList()
+    ): String {
+        if (weaponType == null) return if (shortRange == 0) "(melee)" else shortRange.toString()
+        return when (weaponType) {
+            WeaponType.MELEE, WeaponType.UNARMED -> if (shortRange == 0) "Melee" else "$shortRange (melee)"
+            WeaponType.BOW, WeaponType.CROSSBOW, WeaponType.DART_GUN, WeaponType.BALLISTIC -> {
+                "$shortRange/${shortRange * 2}/${shortRange * 3}"
+            }
+            WeaponType.MAGIC, WeaponType.ENERGY -> {
+                if (attachedRunes.isEmpty()) {
+                    "None"
+                } else {
+                    val maxRuneRange = attachedRunes.maxOfOrNull { it.range } ?: SpellRange.MELEE
+                    when (maxRuneRange) {
+                        SpellRange.MELEE -> "Melee"
+                        SpellRange.SHORT -> shortRange.toString()
+                        SpellRange.MEDIUM -> "$shortRange/${shortRange * 2}"
+                        SpellRange.LONG -> "$shortRange/${shortRange * 2}/${shortRange * 3}"
+                    }
+                }
+            }
+        }
+    }
+
+    fun calculateBallisticMpCost(
+        size: WeaponSize?,
+        selectedTraits: List<WeaponTrait>
+    ): Int {
+        val baseMp = when (size) {
+            WeaponSize.ONE_HANDED -> 2
+            WeaponSize.TWO_HANDED -> 3
+            WeaponSize.HEAVY -> 5
+            null -> 2
+        }
+        val mpIncrease = selectedTraits.sumOf { it.mpPerShotIncrease }
+        val mpDecrease = selectedTraits.sumOf { it.mpPerShotDecrease }
+        val finalMp = baseMp.toDouble() * (1.0 + mpIncrease) * (1.0 - mpDecrease)
+        return max(1, ceil(finalMp).toInt())
+    }
+
+    fun calculateBallisticMpCost(item: InventoryItem): Int {
+        val selectedTraits = item.selectedTraitIds.mapNotNull { tId -> ALL_WEAPON_TRAITS.find { it.id == tId } }
+        return calculateBallisticMpCost(item.weaponSize, selectedTraits)
+    }
+
+    fun getBallisticMockRune(item: InventoryItem): MagicObject? {
+        if (item.weaponType != WeaponType.BALLISTIC) return null
+        val mpCost = calculateBallisticMpCost(item)
+        return MagicObject(
+            id = "ballistic_mock_rune_${item.id}",
+            name = "Accelerator",
+            type = MagicType.RUNE,
+            runeType = RuneType.PERMANENT,
+            attachedItemId = item.id,
+            associatedSkillId = item.associatedSkillId ?: "energy",
+            frameId = "",
+            glyphId = "",
+            overrideMpCost = mpCost,
+            shortDescription = "",
+            longDescription = ""
+        )
+    }
+
+    fun getInstalledRunes(item: InventoryItem, allMagicObjects: List<MagicObject>): List<MagicObject> {
+        val realRunes = allMagicObjects.filter {
+            it.type == MagicType.RUNE && (it.attachedItemId == item.id || item.installedRuneIds.contains(it.id))
+        }
+        val mockRune = getBallisticMockRune(item)
+        return if (mockRune != null) realRunes + mockRune else realRunes
     }
 }

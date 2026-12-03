@@ -85,7 +85,12 @@ object PdfExportManager {
         val sr = res + stabSkillLevel
         val er = pow + scresistSkillLevel
 
-        val carryCapacity = str + (if (hasEnd5a) endSkillLevel / 2 else 0) + (if (hasEnd10a) str else 0)
+        val carryCapacity = str + (if (hasEnd5a) endSkillLevel / 2 else 0) + (if (hasEnd10a) str else 0) + character.inventory
+            .filter { it.isEquipped && it.category == ItemCategory.ARMOR_SHIELDS && it.armorType != null }
+            .sumOf { armor ->
+                val traits = armor.selectedTraitIds.mapNotNull { tId -> ArmorRepository.ALL_ARMOR_TRAITS.find { it.id == tId } }
+                traits.sumOf { it.carryModifier }
+            }
 
         val muscleModifier = when (muscleScale) {
             HybridizationScale.PURE_HUMAN -> -3
@@ -224,11 +229,11 @@ object PdfExportManager {
                 fieldMap["Weapon${i}Cap"] = weaponMap["weapon_cap"] ?: ""
 
                 val traitStr = weaponMap["weapon_traits"] ?: ""
-                val runeDesc = weaponMap["weapon_rune_desc"] ?: ""
+                val runeNames = weaponMap["weapon_rune_name"] ?: ""
                 val effects = when {
-                    traitStr.isNotBlank() && runeDesc.isNotBlank() -> "Traits: $traitStr\nRunes: $runeDesc"
+                    traitStr.isNotBlank() && runeNames.isNotBlank() -> "Traits: $traitStr\nRunes: $runeNames"
                     traitStr.isNotBlank() -> "Traits: $traitStr"
-                    runeDesc.isNotBlank() -> "Runes: $runeDesc"
+                    runeNames.isNotBlank() -> "Runes: $runeNames"
                     else -> ""
                 }
                 fieldMap["Weapon${i}Effects"] = effects
@@ -547,7 +552,7 @@ object PdfExportManager {
         val trainedPerks = character?.skills?.skillsMap?.values?.flatMap { it.selectedPerkIds }?.toSet() ?: emptySet()
 
         val availableRunes = character?.magicObjects ?: gmMagicObjects
-        val installedRunes = availableRunes.filter { it.type == MagicType.RUNE && (it.attachedItemId == item.id || item.installedRuneIds.contains(it.id)) }
+        val installedRunes = WeaponsRepository.getInstalledRunes(item, availableRunes)
         val allInventory = character?.inventory ?: gmInventory
         val installedBatteries = allInventory.filter { it.category == ItemCategory.BATTERIES && (it.attachedItemId == item.id || item.installedBatteryIds.contains(it.id)) }
 
@@ -610,7 +615,8 @@ object PdfExportManager {
         val capDisplay = if (totalCap > 0) totalCap.toString() else ""
 
         // Runes Description & MP Cost
-        val runeDescList = installedRunes.map { rune ->
+        val realRunes = installedRunes.filter { !it.id.startsWith("ballistic_mock_rune_") }
+        val runeDescList = realRunes.map { rune ->
             val gDef = MagicRepository.ALL_MAGIC_FRAMES.flatMap { f -> f.glyphs }.find { g -> g.id == rune.glyphId }
             val desc = rune.shortDescription.ifBlank { gDef?.actionTemplate ?: rune.name }
             "${rune.name}: $desc"
@@ -633,6 +639,8 @@ object PdfExportManager {
         }
         val traitsSummary = if (traitStrings.isNotEmpty()) traitStrings.joinToString(", ") else ""
 
+        val runeNames = realRunes.joinToString(", ") { it.name }
+
         return mapOf(
             "weapon_name" to item.name,
             "weapon_skill" to skillName,
@@ -640,11 +648,12 @@ object PdfExportManager {
             "weapon_weight" to (weaponStats?.weight ?: item.weight).toString(),
             "weapon_dmg" to totalDmg.toString(),
             "weapon_atk" to atkDisplay,
-            "weapon_range" to (weaponStats?.range?.toString() ?: ""),
+            "weapon_range" to (if (weaponStats != null) WeaponsRepository.formatWeaponRange(item.weaponType, weaponStats.range, installedRunes) else ""),
             "weapon_res" to "",
             "weapon_bind" to bindDisplay,
             "weapon_cap" to capDisplay,
             "weapon_rune_desc" to runeDescDisplay,
+            "weapon_rune_name" to runeNames,
             "weapon_rune_coh" to "",
             "weapon_rune_mp" to runeMpDisplay,
             "weapon_traits" to traitsSummary
@@ -778,9 +787,7 @@ object PdfExportManager {
                 )
             } else null
 
-            val weaponRunes = gmMagicObjects.filter { rune ->
-                rune.type == MagicType.RUNE && (rune.attachedItemId == assignedWeapon.id || assignedWeapon.installedRuneIds.contains(rune.id))
-            }
+            val weaponRunes = WeaponsRepository.getInstalledRunes(assignedWeapon, gmMagicObjects)
             val weaponRuneDmg = weaponRunes.sumOf { rune ->
                 val gDef = MagicRepository.ALL_MAGIC_FRAMES.flatMap { f -> f.glyphs }.find { g -> g.id == rune.glyphId && g.damageType != null }
                 if (gDef != null) rune.potency else 0

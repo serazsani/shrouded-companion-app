@@ -156,11 +156,17 @@ fun MagicObjectCard(
     ) {
         if (glyphDef == null || onUpdateMagicObject == null) return
 
+        val validatedDuration = if (newDuration.ordinal < glyphDef.defaultDuration.ordinal) {
+            glyphDef.defaultDuration
+        } else {
+            newDuration
+        }
+
         val newStats = MagicRepository.calculateMagicObjectStats(
             glyph = glyphDef,
             potency = newPotency,
             range = newRange,
-            duration = newDuration,
+            duration = validatedDuration,
             shape = newShape,
             type = magicObject.type,
             runeType = magicObject.runeType,
@@ -177,7 +183,7 @@ fun MagicObjectCard(
             glyph = glyphDef,
             potency = newPotency,
             range = newRange,
-            duration = newDuration,
+            duration = validatedDuration,
             shape = newShape
         )
 
@@ -185,7 +191,7 @@ fun MagicObjectCard(
             potency = newPotency,
             wrap = newWrap,
             range = newRange,
-            duration = newDuration,
+            duration = validatedDuration,
             shape = newShape,
             useGestures = newUseGestures,
             useVoice = newUseVoice,
@@ -426,6 +432,37 @@ fun MagicObjectCard(
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = FontWeight.Bold,
                                                 color = if (isSelected) MaterialTheme.colorScheme.onPrimary else if (isAllowed) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                    }
+                                }
+
+                                // Duration Selection
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text("Duration:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                val availableDurations = remember(glyphDef) {
+                                    val defaultDur = glyphDef?.defaultDuration ?: SpellDuration.INSTANT
+                                    SpellDuration.entries.filter { it.ordinal >= defaultDur.ordinal }
+                                }
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    availableDurations.forEach { duration ->
+                                        val isSelected = magicObject.duration == duration
+                                        Card(
+                                            modifier = Modifier.clickable { updateFluidProperties(newDuration = duration) },
+                                            colors = CardDefaults.cardColors(
+                                                containerColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
+                                            ),
+                                            shape = RoundedCornerShape(6.dp)
+                                        ) {
+                                            Text(
+                                                text = duration.displayName,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                             )
                                         }

@@ -213,8 +213,8 @@ fun InventoryItemCard(
     }
 
     // Installed permanent runes evaluation
-    val installedRunes = remember(allMagicObjects, item.installedRuneIds, item.id) {
-        allMagicObjects.filter { it.type == MagicType.RUNE && (it.attachedItemId == item.id || item.installedRuneIds.contains(it.id)) }
+    val installedRunes = remember(allMagicObjects, item.installedRuneIds, item.id, item.selectedTraitIds, item.weaponType, item.weaponSize) {
+        WeaponsRepository.getInstalledRunes(item, allMagicObjects)
     }
 
     val currentInscribedComplexity = installedRunes.sumOf { it.complexity }
@@ -420,7 +420,7 @@ fun InventoryItemCard(
                         }
                         Text(text = "Weight: $formattedWeightDisplay", style = MaterialTheme.typography.bodySmall)
                         Text(text = "Damage: ${combinedWeaponDamageDisplay ?: "${weaponStats.damage} Physical"}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                        Text(text = "Range: ${if (weaponStats.range == 0) "Melee" else "${weaponStats.range} m"}", style = MaterialTheme.typography.bodySmall)
+                        Text(text = "Range: ${WeaponsRepository.formatWeaponRange(item.weaponType, weaponStats.range, installedRunes)}", style = MaterialTheme.typography.bodySmall)
                         Text(text = "Rune Capacity: ${weaponStats.runeCapacity}", style = MaterialTheme.typography.bodySmall)
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -620,7 +620,11 @@ fun InventoryItemCard(
                                 ) {
                                     Column(modifier = Modifier.padding(8.dp)) {
                                         Text(text = rune.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                                        Text(text = "Complexity: ${rune.complexity} | SV: ${rune.sv} | MP: ${rune.mpCost} MP", style = MaterialTheme.typography.bodySmall)
+                                        if (rune.id.startsWith("ballistic_mock_rune_")) {
+                                            Text(text = "Built-In Rune • ${rune.mpCost} MP per shot", style = MaterialTheme.typography.bodySmall)
+                                        } else {
+                                            Text(text = "Complexity: ${rune.complexity} | SV: ${rune.sv} | MP: ${rune.mpCost} MP", style = MaterialTheme.typography.bodySmall)
+                                        }
                                     }
                                 }
                             }
@@ -652,7 +656,11 @@ fun InventoryItemCard(
                             ) {
                                 Column(modifier = Modifier.padding(8.dp)) {
                                     Text(text = rune.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                                    Text(text = "Complexity: ${rune.complexity} | SV: ${rune.sv} | MP: ${rune.mpCost} MP", style = MaterialTheme.typography.bodySmall)
+                                    if (rune.id.startsWith("ballistic_mock_rune_")) {
+                                        Text(text = "Built-In Rune • ${rune.mpCost} MP per shot", style = MaterialTheme.typography.bodySmall)
+                                    } else {
+                                        Text(text = "Complexity: ${rune.complexity} | SV: ${rune.sv} | MP: ${rune.mpCost} MP", style = MaterialTheme.typography.bodySmall)
+                                    }
                                 }
                             }
                         }
