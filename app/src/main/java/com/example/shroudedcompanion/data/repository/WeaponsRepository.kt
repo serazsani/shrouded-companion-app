@@ -272,10 +272,10 @@ object WeaponsRepository {
         WeaponTrait(
             id = "trait_overcharged",
             name = "Overcharged",
-            description = "The weapon has +50% range and deals +⅓ base damage, but the MP cost per shot increases by 2/3/5.",
+            description = "The weapon has +25% range and deals +⅓ base damage, but the MP cost per shot increases by 2/3/5.",
             category = WeaponTraitCategory.STANDARD,
             associatedTypes = listOf(WeaponType.BALLISTIC),
-            rangePercentModifier = 0.5,
+            rangePercentModifier = 0.25,
             damagePercentModifier = 0.33,
             mpPerShotIncrease = 1.0,
             allowMultiple = true,
