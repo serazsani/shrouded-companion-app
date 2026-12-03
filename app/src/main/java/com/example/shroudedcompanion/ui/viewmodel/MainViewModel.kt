@@ -335,6 +335,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(encounters = updated) }
     }
 
+    fun updateEncounter(encounter: EncounterProfile) {
+        encounterRepository.saveEncounter(encounter)
+        val updated = encounterRepository.getAllEncounters()
+        _uiState.update { it.copy(encounters = updated) }
+    }
+
     fun deleteEncounter(id: String) {
         encounterRepository.deleteEncounter(id)
         val updated = encounterRepository.getAllEncounters()

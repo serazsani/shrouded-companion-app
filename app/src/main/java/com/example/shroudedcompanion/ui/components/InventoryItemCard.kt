@@ -788,10 +788,10 @@ fun InventoryItemCard(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (item.category == ItemCategory.WEAPONS || item.category == ItemCategory.ARMOR_SHIELDS) {
+                        if ((item.category == ItemCategory.WEAPONS || item.category == ItemCategory.ARMOR_SHIELDS) && onRequestRepairProject != null) {
                             OutlinedButton(
                                 onClick = {
-                                    onRequestRepairProject?.invoke()
+                                    onRequestRepairProject.invoke()
                                 }
                             ) {
                                 Icon(

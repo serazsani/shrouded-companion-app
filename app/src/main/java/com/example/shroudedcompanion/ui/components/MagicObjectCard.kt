@@ -585,9 +585,9 @@ fun MagicObjectCard(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (magicObject.type == MagicType.RUNE && magicObject.runeType == RuneType.PERMANENT) {
+                        if (magicObject.type == MagicType.RUNE && magicObject.runeType == RuneType.PERMANENT && onRequestRepairOverloaded != null) {
                             OutlinedButton(
-                                onClick = { onRequestRepairOverloaded?.invoke() }
+                                onClick = { onRequestRepairOverloaded.invoke() }
                             ) {
                                 Icon(Icons.Default.Build, contentDescription = "Repair Overloaded", modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
                                 Spacer(modifier = Modifier.width(4.dp))

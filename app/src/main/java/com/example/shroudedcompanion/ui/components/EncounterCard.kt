@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.Card
@@ -30,7 +31,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,8 +60,11 @@ fun EncounterCard(
     onExportPdf: () -> Unit,
     modifier: Modifier = Modifier,
     gmInventory: List<InventoryItem> = emptyList(),
-    gmMagicObjects: List<MagicObject> = emptyList()
+    gmMagicObjects: List<MagicObject> = emptyList(),
+    onUpdateEncounter: ((EncounterProfile) -> Unit)? = null
 ) {
+    var showEditEquipmentDialog by remember { mutableStateOf(false) }
+
     val isAnimal = encounter.baselineType == EncounterBaselineType.ANIMAL
     val isConstruct = encounter.baselineType == EncounterBaselineType.CONSTRUCT
     val isNpc = encounter.baselineType == EncounterBaselineType.PERSON
@@ -263,13 +270,11 @@ fun EncounterCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = encounter.name,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.padding(bottom = 2.dp)
+                    ) {
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
@@ -283,7 +288,6 @@ fun EncounterCard(
                                 fontWeight = FontWeight.Bold
                             )
                         }
-                        Spacer(modifier = Modifier.width(4.dp))
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
@@ -298,6 +302,12 @@ fun EncounterCard(
                             )
                         }
                     }
+
+                    Text(
+                        text = encounter.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
 
                     Spacer(modifier = Modifier.height(2.dp))
 
@@ -464,6 +474,27 @@ fun EncounterCard(
                             Text("Export PDF")
                         }
 
+                        if ((isConstruct || isNpc) && onUpdateEncounter != null) {
+                            OutlinedButton(onClick = { showEditEquipmentDialog = true }) {
+                                Icon(
+                                    imageVector = Icons.Default.Edit,
+                                    contentDescription = "Edit Equipment",
+                                    modifier = Modifier.size(16.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Equipment")
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         OutlinedButton(onClick = onDelete) {
                             Icon(
                                 imageVector = Icons.Default.Delete,
@@ -474,6 +505,19 @@ fun EncounterCard(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Delete", color = MaterialTheme.colorScheme.error)
                         }
+                    }
+
+                    if (showEditEquipmentDialog && onUpdateEncounter != null) {
+                        EditEncounterEquipmentDialog(
+                            encounter = encounter,
+                            gmInventory = gmInventory,
+                            gmMagicObjects = gmMagicObjects,
+                            onSave = { updated ->
+                                onUpdateEncounter.invoke(updated)
+                                showEditEquipmentDialog = false
+                            },
+                            onDismissRequest = { showEditEquipmentDialog = false }
+                        )
                     }
                 }
             }

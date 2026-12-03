@@ -870,7 +870,7 @@ object PdfExportManager {
                 val sDef = SkillsRepository.getSkillById(state.skillId)
                 if (sDef != null) "${sDef.name} (Lvl ${state.level})" else null
             }
-        val skillsSummary = if (trainedSkillsList.isNotEmpty()) trainedSkillsList.joinToString(", ") else "None"
+        val skillsSummary = if (trainedSkillsList.isNotEmpty()) trainedSkillsList.joinToString("\n") else "None"
 
         val allNpcPerkIds = encounter.skills.skillsMap.values.flatMap { it.selectedPerkIds }.toSet()
         val npcPerksList = if (isNpc && allNpcPerkIds.isNotEmpty()) {

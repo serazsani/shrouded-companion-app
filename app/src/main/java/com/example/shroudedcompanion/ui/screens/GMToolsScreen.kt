@@ -150,6 +150,7 @@ fun GMToolsScreen(
     onUpdateGMInventory: (List<InventoryItem>) -> Unit,
     onUpdateGMMagicObjects: (List<MagicObject>) -> Unit,
     onCreateEncounter: (EncounterProfile) -> Unit,
+    onUpdateEncounter: ((EncounterProfile) -> Unit)? = null,
     onDeleteEncounter: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -457,7 +458,7 @@ fun GMToolsScreen(
                                                         val updatedMagic = gmMagicObjects.filter { it.attachedItemId != item.id }
                                                         onUpdateGMMagicObjects(updatedMagic)
                                                     },
-                                                    onRequestRepairProject = if (item.category == ItemCategory.WEAPONS) null else { { repairItemTarget = item } },
+                                                    onRequestRepairProject = null,
                                                     onExportPdf = if (canExportPdf) { { launchExportItemPdf(item) } } else null,
                                                     onExportAsProject = if (canExportProject) { { launchExportItemProject(item) } } else null,
                                                     allInventory = gmInventory,
@@ -594,9 +595,7 @@ fun GMToolsScreen(
                                                         val updatedList = gmMagicObjects.map { if (it.id == updated.id) updated else it }
                                                         onUpdateGMMagicObjects(updatedList)
                                                     },
-                                                    onRequestRepairOverloaded = {
-                                                        repairOverloadedTarget = mObj
-                                                    },
+                                                    onRequestRepairOverloaded = null,
                                                     onExportPdf = { launchExportMagicPdf(mObj) },
                                                     onExportAsProject = if (mObj.type == MagicType.RUNE) { { launchExportRuneProject(mObj) } } else null,
                                                     onDelete = {
@@ -729,7 +728,8 @@ fun GMToolsScreen(
                                                         expandedEncounterId = if (isExpanded) null else enc.id
                                                     },
                                                     onExportPdf = { launchExportEncounterPdf(enc) },
-                                                    onDelete = { onDeleteEncounter(enc.id) }
+                                                    onDelete = { onDeleteEncounter(enc.id) },
+                                                    onUpdateEncounter = onUpdateEncounter
                                                 )
 
                                                 Spacer(modifier = Modifier.height(8.dp))

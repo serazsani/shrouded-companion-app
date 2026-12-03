@@ -23,10 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -157,12 +154,6 @@ fun CreateEncounterDialog(
     } else 0
     val npcPerkSpent = if (isNpc) npcPerksMap.values.sumOf { it.size } else 0
 
-    // Equipment Assignment States
-    var selectedWeaponId by remember { mutableStateOf<String?>(null) }
-    var selectedSoftArmorId by remember { mutableStateOf<String?>(null) }
-    var selectedHardArmorId by remember { mutableStateOf<String?>(null) }
-    var selectedRuneIds by remember { mutableStateOf<List<String>>(emptyList()) }
-
     // Elemental DR Pool Allocation State
     var allocatedElementalDr by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
 
@@ -170,45 +161,7 @@ fun CreateEncounterDialog(
         selectedTraitsList.sumOf { it.elementalDrPoolPerRating * (challengeRating.ordinal + 1) }
     }
 
-    // Equipment Filtering
-    val availableWeapons = remember(gmInventory) {
-        gmInventory.filter { it.category == ItemCategory.WEAPONS }
-    }
-
-    val availableSoftArmor = remember(gmInventory) {
-        gmInventory.filter { it.category == ItemCategory.ARMOR_SHIELDS && it.armorType == ArmorType.SOFT }
-    }
-
-    val availableHardArmor = remember(gmInventory) {
-        gmInventory.filter { it.category == ItemCategory.ARMOR_SHIELDS && it.armorType == ArmorType.HARD }
-    }
-
-    val availableRunes = remember(gmMagicObjects) {
-        gmMagicObjects.filter { it.type == MagicType.RUNE }
-    }
-
-    val selectedSoftArmor = remember(selectedSoftArmorId, availableSoftArmor) {
-        availableSoftArmor.find { it.id == selectedSoftArmorId }
-    }
-    val selectedHardArmor = remember(selectedHardArmorId, availableHardArmor) {
-        availableHardArmor.find { it.id == selectedHardArmorId }
-    }
-
-    val softArmorStats = remember(selectedSoftArmor) {
-        selectedSoftArmor?.let { s ->
-            val traits = s.selectedTraitIds.mapNotNull { tId -> ArmorRepository.ALL_ARMOR_TRAITS.find { it.id == tId } }
-            ArmorRepository.calculateArmorStats(s.armorType ?: ArmorType.SOFT, s.tier, traits)
-        }
-    }
-    val hardArmorStats = remember(selectedHardArmor) {
-        selectedHardArmor?.let { h ->
-            val traits = h.selectedTraitIds.mapNotNull { tId -> ArmorRepository.ALL_ARMOR_TRAITS.find { it.id == tId } }
-            ArmorRepository.calculateArmorStats(h.armorType ?: ArmorType.HARD, h.tier, traits)
-        }
-    }
-
-    val armorElementalDrPool = (softArmorStats?.elementalDrPool ?: 0) + (hardArmorStats?.elementalDrPool ?: 0)
-    val totalElementalDrPool = traitElementalDrPool + armorElementalDrPool
+    val totalElementalDrPool = traitElementalDrPool
     val totalAllocatedElementalDr = allocatedElementalDr.values.sum()
 
     // Reset or sanitize attributes when baseline/traits change
@@ -240,11 +193,6 @@ fun CreateEncounterDialog(
             attributesMap = updated
         }
     }
-
-    // Dropdown states for equipment selection
-    var weaponDropdownExpanded by remember { mutableStateOf(false) }
-    var softArmorDropdownExpanded by remember { mutableStateOf(false) }
-    var hardArmorDropdownExpanded by remember { mutableStateOf(false) }
 
     val totalTraitPointsSpent = remember(selectedTraitsMap, availableTraits) {
         selectedTraitsMap.entries.sumOf { (tId, count) ->
@@ -311,11 +259,6 @@ fun CreateEncounterDialog(
                 selectedTabIndex = 1
                 return
             }
-            if (selectedRuneIds.size > emptyRuneSlots) {
-                Toast.makeText(context, "Assigned runes exceed available empty rune slots (${selectedRuneIds.size} / $emptyRuneSlots)", Toast.LENGTH_LONG).show()
-                selectedTabIndex = 3
-                return
-            }
         }
 
         // NPC Validation
@@ -337,10 +280,10 @@ fun CreateEncounterDialog(
             }
         }
 
-        // Elemental DR Pool Validation
-        if (totalElementalDrPool > 0 && totalAllocatedElementalDr != totalElementalDrPool) {
+        // Elemental DR Pool Validation (Animal only)
+        if (isAnimal && totalElementalDrPool > 0 && totalAllocatedElementalDr != totalElementalDrPool) {
             Toast.makeText(context, "All $totalElementalDrPool Elemental DR pool points must be allocated before saving! (Currently: $totalAllocatedElementalDr)", Toast.LENGTH_LONG).show()
-            selectedTabIndex = 3
+            selectedTabIndex = 0
             return
         }
 
@@ -405,11 +348,11 @@ fun CreateEncounterDialog(
             selectedTraitIds = traitIdsList,
             attributes = charAttributes,
             skills = charSkills,
-            assignedWeaponId = if (baselineType != EncounterBaselineType.ANIMAL) selectedWeaponId else null,
-            assignedSoftArmorId = if (baselineType == EncounterBaselineType.PERSON) selectedSoftArmorId else null,
-            assignedHardArmorId = if (baselineType == EncounterBaselineType.PERSON) selectedHardArmorId else null,
-            assignedRuneIds = if (baselineType == EncounterBaselineType.CONSTRUCT) selectedRuneIds.take(emptyRuneSlots) else emptyList(),
-            allocatedElementalDr = allocatedElementalDr
+            assignedWeaponId = null,
+            assignedSoftArmorId = null,
+            assignedHardArmorId = null,
+            assignedRuneIds = emptyList(),
+            allocatedElementalDr = if (isAnimal) allocatedElementalDr else emptyMap()
         )
 
         onCreateEncounter(profile)
@@ -462,11 +405,6 @@ fun CreateEncounterDialog(
                         selected = selectedTabIndex == 2,
                         onClick = { selectedTabIndex = 2 },
                         text = { Text("Skills") }
-                    )
-                    Tab(
-                        selected = selectedTabIndex == 3,
-                        onClick = { selectedTabIndex = 3 },
-                        text = { Text("Equipment") }
                     )
                 }
 
@@ -720,6 +658,101 @@ fun CreateEncounterDialog(
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
+                                    }
+                                }
+                            }
+
+                            // ELEMENTAL DR POOL ALLOCATION (Animal only)
+                            if (isAnimal && totalElementalDrPool > 0) {
+                                Spacer(modifier = Modifier.height(16.dp))
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+                                ) {
+                                    Column(modifier = Modifier.padding(14.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                text = "Allocate Elemental DR Pool",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            Text(
+                                                text = "$totalAllocatedElementalDr / $totalElementalDrPool",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (totalAllocatedElementalDr == totalElementalDrPool) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = "Distribute elemental damage reduction points across elements.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Spacer(modifier = Modifier.height(10.dp))
+
+                                        val elementTypes = listOf(
+                                            "fire" to "Fire DR",
+                                            "ice" to "Ice DR",
+                                            "electric" to "Electric DR",
+                                            "light" to "Light DR",
+                                            "shadow" to "Shadow DR"
+                                        )
+
+                                        elementTypes.forEach { (elemKey, label) ->
+                                            val currentAllocated = allocatedElementalDr[elemKey] ?: 0
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(vertical = 4.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = label,
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+
+                                                IconButton(
+                                                    onClick = {
+                                                        if (currentAllocated > 0) {
+                                                            val updated = allocatedElementalDr.toMutableMap()
+                                                            if (currentAllocated == 1) updated.remove(elemKey)
+                                                            else updated[elemKey] = currentAllocated - 1
+                                                            allocatedElementalDr = updated
+                                                        }
+                                                    },
+                                                    enabled = currentAllocated > 0,
+                                                    modifier = Modifier.size(28.dp)
+                                                ) {
+                                                    Icon(Icons.Default.Remove, contentDescription = "Decrease", modifier = Modifier.size(14.dp))
+                                                }
+
+                                                Text(
+                                                    text = "$currentAllocated",
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.padding(horizontal = 8.dp)
+                                                )
+
+                                                IconButton(
+                                                    onClick = {
+                                                        if (totalAllocatedElementalDr < totalElementalDrPool) {
+                                                            val updated = allocatedElementalDr.toMutableMap()
+                                                            updated[elemKey] = currentAllocated + 1
+                                                            allocatedElementalDr = updated
+                                                        }
+                                                    },
+                                                    enabled = totalAllocatedElementalDr < totalElementalDrPool,
+                                                    modifier = Modifier.size(28.dp)
+                                                ) {
+                                                    Icon(Icons.Default.Add, contentDescription = "Increase", modifier = Modifier.size(14.dp))
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -1284,338 +1317,6 @@ fun CreateEncounterDialog(
                                                             )
                                                         }
                                                     }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        // TAB 3: EQUIPMENT / RUNES & ELEMENTAL DR POOL
-                        3 -> {
-                            // ELEMENTAL DR POOL ALLOCATION (If traits or armor grant elemental DR pool)
-                            if (totalElementalDrPool > 0) {
-                                Card(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(bottom = 16.dp),
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
-                                ) {
-                                    Column(modifier = Modifier.padding(14.dp)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(
-                                                text = "Allocate Elemental DR Pool",
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                            Text(
-                                                text = "$totalAllocatedElementalDr / $totalElementalDrPool",
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                fontWeight = FontWeight.Bold,
-                                                color = if (totalAllocatedElementalDr == totalElementalDrPool) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-                                            )
-                                        }
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Text(
-                                            text = "Distribute elemental damage reduction points across elements.",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Spacer(modifier = Modifier.height(10.dp))
-
-                                        val elementTypes = listOf(
-                                            "fire" to "Fire DR",
-                                            "ice" to "Ice DR",
-                                            "electric" to "Electric DR",
-                                            "light" to "Light DR",
-                                            "shadow" to "Shadow DR"
-                                        )
-
-                                        elementTypes.forEach { (elemKey, label) ->
-                                            val currentAllocated = allocatedElementalDr[elemKey] ?: 0
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(vertical = 4.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Text(
-                                                    text = label,
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                    fontWeight = FontWeight.Bold,
-                                                    modifier = Modifier.weight(1f)
-                                                )
-
-                                                IconButton(
-                                                    onClick = {
-                                                        if (currentAllocated > 0) {
-                                                            val updated = allocatedElementalDr.toMutableMap()
-                                                            if (currentAllocated == 1) updated.remove(elemKey)
-                                                            else updated[elemKey] = currentAllocated - 1
-                                                            allocatedElementalDr = updated
-                                                        }
-                                                    },
-                                                    enabled = currentAllocated > 0,
-                                                    modifier = Modifier.size(28.dp)
-                                                ) {
-                                                    Icon(Icons.Default.Remove, contentDescription = "Decrease", modifier = Modifier.size(14.dp))
-                                                }
-
-                                                Text(
-                                                    text = "$currentAllocated",
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                    fontWeight = FontWeight.Bold,
-                                                    modifier = Modifier.padding(horizontal = 8.dp)
-                                                )
-
-                                                IconButton(
-                                                    onClick = {
-                                                        if (totalAllocatedElementalDr < totalElementalDrPool) {
-                                                            val updated = allocatedElementalDr.toMutableMap()
-                                                            updated[elemKey] = currentAllocated + 1
-                                                            allocatedElementalDr = updated
-                                                        }
-                                                    },
-                                                    enabled = totalAllocatedElementalDr < totalElementalDrPool,
-                                                    modifier = Modifier.size(28.dp)
-                                                ) {
-                                                    Icon(Icons.Default.Add, contentDescription = "Increase", modifier = Modifier.size(14.dp))
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            if (baselineType == EncounterBaselineType.ANIMAL) {
-                                Card(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
-                                ) {
-                                    Column(modifier = Modifier.padding(16.dp)) {
-                                        Text(
-                                            text = "Animal Equipment Notice",
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Text(
-                                            text = "Animals cannot be assigned items or equipment. They use default Unarmed attacks and creature traits.",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            } else {
-                                // WEAPON SELECTION (Max 1)
-                                Text(
-                                    text = "Assigned Weapon (Max 1)",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
-
-                                ExposedDropdownMenuBox(
-                                    expanded = weaponDropdownExpanded,
-                                    onExpandedChange = { weaponDropdownExpanded = !weaponDropdownExpanded }
-                                ) {
-                                    val selectedWeapon = availableWeapons.find { it.id == selectedWeaponId }
-                                    OutlinedTextField(
-                                        value = selectedWeapon?.name ?: "None (Unarmed Attack)",
-                                        onValueChange = {},
-                                        readOnly = true,
-                                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = weaponDropdownExpanded) },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .menuAnchor()
-                                    )
-                                    ExposedDropdownMenu(
-                                        expanded = weaponDropdownExpanded,
-                                        onDismissRequest = { weaponDropdownExpanded = false }
-                                    ) {
-                                        DropdownMenuItem(
-                                            text = { Text("None (Unarmed Attack)") },
-                                            onClick = {
-                                                selectedWeaponId = null
-                                                weaponDropdownExpanded = false
-                                            }
-                                        )
-                                        availableWeapons.forEach { wItem ->
-                                            DropdownMenuItem(
-                                                text = { Text("${wItem.name} (${wItem.tier.displayName})") },
-                                                onClick = {
-                                                    selectedWeaponId = wItem.id
-                                                    weaponDropdownExpanded = false
-                                                }
-                                            )
-                                        }
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(16.dp))
-
-                                // PERSON (NPC) ARMOR SELECTION
-                                if (baselineType == EncounterBaselineType.PERSON) {
-                                    Text(
-                                        text = "Assigned Soft Armor (Max 1)",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                    Spacer(modifier = Modifier.height(6.dp))
-
-                                    ExposedDropdownMenuBox(
-                                        expanded = softArmorDropdownExpanded,
-                                        onExpandedChange = { softArmorDropdownExpanded = !softArmorDropdownExpanded }
-                                    ) {
-                                        val selectedSoft = availableSoftArmor.find { it.id == selectedSoftArmorId }
-                                        OutlinedTextField(
-                                            value = selectedSoft?.name ?: "None",
-                                            onValueChange = {},
-                                            readOnly = true,
-                                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = softArmorDropdownExpanded) },
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .menuAnchor()
-                                        )
-                                        ExposedDropdownMenu(
-                                            expanded = softArmorDropdownExpanded,
-                                            onDismissRequest = { softArmorDropdownExpanded = false }
-                                        ) {
-                                            DropdownMenuItem(
-                                                text = { Text("None") },
-                                                onClick = {
-                                                    selectedSoftArmorId = null
-                                                    softArmorDropdownExpanded = false
-                                                }
-                                            )
-                                            availableSoftArmor.forEach { sItem ->
-                                                DropdownMenuItem(
-                                                    text = { Text("${sItem.name} (${sItem.tier.displayName})") },
-                                                    onClick = {
-                                                        selectedSoftArmorId = sItem.id
-                                                        softArmorDropdownExpanded = false
-                                                    }
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    Spacer(modifier = Modifier.height(16.dp))
-
-                                    Text(
-                                        text = "Assigned Hard Armor (Max 1)",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                    Spacer(modifier = Modifier.height(6.dp))
-
-                                    ExposedDropdownMenuBox(
-                                        expanded = hardArmorDropdownExpanded,
-                                        onExpandedChange = { hardArmorDropdownExpanded = !hardArmorDropdownExpanded }
-                                    ) {
-                                        val selectedHard = availableHardArmor.find { it.id == selectedHardArmorId }
-                                        OutlinedTextField(
-                                            value = selectedHard?.name ?: "None",
-                                            onValueChange = {},
-                                            readOnly = true,
-                                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = hardArmorDropdownExpanded) },
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .menuAnchor()
-                                        )
-                                        ExposedDropdownMenu(
-                                            expanded = hardArmorDropdownExpanded,
-                                            onDismissRequest = { hardArmorDropdownExpanded = false }
-                                        ) {
-                                            DropdownMenuItem(
-                                                text = { Text("None") },
-                                                onClick = {
-                                                    selectedHardArmorId = null
-                                                    hardArmorDropdownExpanded = false
-                                                }
-                                            )
-                                            availableHardArmor.forEach { hItem ->
-                                                DropdownMenuItem(
-                                                    text = { Text("${hItem.name} (${hItem.tier.displayName})") },
-                                                    onClick = {
-                                                        selectedHardArmorId = hItem.id
-                                                        hardArmorDropdownExpanded = false
-                                                    }
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-
-                                // CONSTRUCT RUNES SELECTION
-                                if (baselineType == EncounterBaselineType.CONSTRUCT) {
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    Text(
-                                        text = "Inscribed Construct Runes (Equipped: ${selectedRuneIds.size} / $emptyRuneSlots Available Rune Slots)",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                    Spacer(modifier = Modifier.height(6.dp))
-
-                                    if (emptyRuneSlots == 0) {
-                                        Text(
-                                            text = "No empty rune slots available. Leave Body attributes or skills unassigned to create rune slots.",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.error,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    } else if (availableRunes.isEmpty()) {
-                                        Text(
-                                            text = "No GM-created runes available in magic library.",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.outline
-                                        )
-                                    } else {
-                                        availableRunes.forEach { rune ->
-                                            val isAssigned = selectedRuneIds.contains(rune.id)
-
-                                            Card(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(vertical = 4.dp),
-                                                colors = CardDefaults.cardColors(
-                                                    containerColor = if (isAssigned) MaterialTheme.colorScheme.tertiaryContainer
-                                                    else MaterialTheme.colorScheme.surfaceContainer
-                                                )
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .padding(10.dp),
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    Column(modifier = Modifier.weight(1f)) {
-                                                        Text(text = rune.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                                                        Text(text = "SV: ${rune.sv} | MP: ${rune.mpCost} MP", style = MaterialTheme.typography.bodySmall)
-                                                    }
-
-                                                    Checkbox(
-                                                        checked = isAssigned,
-                                                        onCheckedChange = { checked ->
-                                                            if (checked) {
-                                                                if (selectedRuneIds.size < emptyRuneSlots) {
-                                                                    selectedRuneIds = (selectedRuneIds + rune.id).distinct()
-                                                                } else {
-                                                                    Toast.makeText(context, "No available empty rune slots remaining!", Toast.LENGTH_SHORT).show()
-                                                                }
-                                                            } else {
-                                                                selectedRuneIds = selectedRuneIds.filter { it != rune.id }
-                                                            }
-                                                        }
-                                                    )
                                                 }
                                             }
                                         }
