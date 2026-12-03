@@ -239,14 +239,12 @@ fun MagicObjectCard(
                 }
 
                 Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = magicObject.name,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        if (showBadges) {
-                            Spacer(modifier = Modifier.width(8.dp))
+                    if (showBadges) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(bottom = 2.dp)
+                        ) {
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
@@ -265,7 +263,6 @@ fun MagicObjectCard(
                             }
 
                             if (magicObject.isEquipped) {
-                                Spacer(modifier = Modifier.width(6.dp))
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(6.dp))
@@ -282,6 +279,12 @@ fun MagicObjectCard(
                             }
                         }
                     }
+
+                    Text(
+                        text = magicObject.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
 
                     if (magicObject.type == MagicType.SPELL) {
                         Text(

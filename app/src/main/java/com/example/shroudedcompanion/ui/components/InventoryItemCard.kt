@@ -281,14 +281,12 @@ fun InventoryItemCard(
                 }
 
                 Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = item.name,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        if (showEquippedBadge && item.isEquipped) {
-                            Spacer(modifier = Modifier.width(8.dp))
+                    if (showEquippedBadge && item.isEquipped) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(bottom = 2.dp)
+                        ) {
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
@@ -304,6 +302,12 @@ fun InventoryItemCard(
                             }
                         }
                     }
+
+                    Text(
+                        text = item.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
 
                     if (item.category == ItemCategory.WEAPONS && item.weaponType != null) {
                         Text(
