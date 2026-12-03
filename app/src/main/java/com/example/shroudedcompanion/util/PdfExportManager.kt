@@ -69,13 +69,15 @@ object PdfExportManager {
         val tacticsSkillLevel = character.skills.getSkillState("tactics").level
         val concSkillLevel = character.skills.getSkillState("conc").level
         val stabSkillLevel = character.skills.getSkillState("stab").level
-        val scresistSkillLevel = character.skills.getSkillState("scresist").level
+        val scResistSkillLevel = character.skills.getSkillState("scresist").level
+        val scTransferSkillLevel = character.skills.getSkillState("sctransfer").level
 
         val hasEnd5a = trainedPerks.contains("end5a")
         val hasEnd10a = trainedPerks.contains("end10a")
         val hasEnd5b = trainedPerks.contains("end5b")
         val hasEnd10b = trainedPerks.contains("end10b")
         val hasEmpathy5b = trainedPerks.contains("empathy5b")
+        val hasTransfer5a = trainedPerks.contains("sctransfer5a")
 
         val maxHp = vit + wil + res + (if (hasEnd5b) endSkillLevel else 0) + (if (hasEnd10b) vit else 0)
         val initiative = agi + intVal + tacticsSkillLevel + (if (hasEmpathy5b) cha else 0)
@@ -83,7 +85,7 @@ object PdfExportManager {
         val br = vit + endSkillLevel
         val mr = wil + concSkillLevel
         val sr = res + stabSkillLevel
-        val er = pow + scresistSkillLevel
+        val er = pow + scResistSkillLevel
 
         val carryCapacity = str + (if (hasEnd5a) endSkillLevel / 2 else 0) + (if (hasEnd10a) str else 0) + character.inventory
             .filter { it.isEquipped && it.category == ItemCategory.ARMOR_SHIELDS && it.armorType != null }
@@ -103,6 +105,8 @@ object PdfExportManager {
 
         val stableMp = pow * igr
         val regen = pow / 2
+        val regenWithTransfer = regen + scTransferSkillLevel / 2
+        val regenStr = if (hasTransfer5a) "$regen ($regenWithTransfer)" else regen.toString()
         val maxMp = igr * 20
 
         val caVal = agi + agi / 2
@@ -172,25 +176,22 @@ object PdfExportManager {
         fieldMap["Initiative"] = initiative.toString()
         fieldMap["MaxHP"] = maxHp.toString()
         fieldMap["StableMP"] = stableMp.toString()
-        fieldMap["Regen"] = regen.toString()
+        fieldMap["Regen"] = regenStr
         fieldMap["MaxMP"] = maxMp.toString()
         fieldMap["Carry"] = carryCapacity.toString()
 
         // DR Calculation from equipped armor
         val equippedArmor = character.inventory.filter { it.isEquipped && it.category == ItemCategory.ARMOR_SHIELDS }
-        var totalDr = com.example.shroudedcompanion.data.model.DamageReduction()
+        var totalDr = DamageReduction()
         var totalEquippedWeight = 0
         character.inventory.filter { it.isEquipped && it.attachedItemId == null }.forEach { item ->
             totalEquippedWeight += item.weight
         }
         equippedArmor.forEach { armor ->
-            val aType = armor.armorType ?: ArmorType.SOFT
-            val traits = armor.selectedTraitIds.mapNotNull { tId -> ArmorRepository.ALL_ARMOR_TRAITS.find { it.id == tId } }
-            val calcStats = ArmorRepository.calculateArmorStats(aType, armor.tier, traits)
             val dr = armor.damageReduction
             totalDr = totalDr.copy(
-                physical = totalDr.physical + dr.physical + calcStats.physicalDr,
-                universal = totalDr.universal + dr.universal + calcStats.universalDr,
+                physical = totalDr.physical + dr.physical,
+                universal = totalDr.universal + dr.universal,
                 fire = totalDr.fire + dr.fire,
                 ice = totalDr.ice + dr.ice,
                 electric = totalDr.electric + dr.electric,
@@ -221,7 +222,7 @@ object PdfExportManager {
                 fieldMap["Weapon${i}Type"] = weapon.weaponType?.displayName ?: ""
                 fieldMap["Weapon${i}Weight"] = weaponMap["weapon_weight"] ?: ""
                 fieldMap["Weapon${i}Dmg"] = weaponMap["weapon_dmg"] ?: ""
-                fieldMap["Weapon${i}AtkDef"] = weaponMap["weapon_atk"] ?: ""
+                fieldMap["Weapon${i}AtkDef"] = weaponMap["weapon_atk_def"] ?: ""
                 fieldMap["Weapon${i}Range"] = weaponMap["weapon_range"] ?: ""
                 fieldMap["Weapon${i}MP"] = weaponMap["weapon_rune_mp"] ?: ""
                 fieldMap["Weapon${i}Coh"] = ""
@@ -567,6 +568,21 @@ object PdfExportManager {
         }
         val atkDisplay = if (atkVal == 0) "" else "$atkVal"
 
+        // Def calculation
+        val isRangedWeapon = (item.weaponType == WeaponType.BOW || item.weaponType == WeaponType.DART_GUN  || item.weaponType == WeaponType.CROSSBOW || item.weaponType == WeaponType.ENERGY || item.weaponType == WeaponType.BALLISTIC || item.weaponType == WeaponType.MAGIC)
+        val defSkillLvl = if (isRangedWeapon)
+            if (item.selectedTraitIds.contains("trait_bayonet"))
+                when (item.weaponSize) {
+                    WeaponSize.TWO_HANDED, WeaponSize.HEAVY -> character?.skills?.getSkillState("mw2h")?.level ?: 0
+                    else -> character?.skills?.getSkillState("mw1h")?.level ?: 0
+                }
+            else character?.skills?.getSkillState("unarmed")?.level ?: 0
+        else
+            character?.skills?.getSkillState(associatedSkillId)?.level ?: 0
+        val defVal = agi + defSkillLvl
+        val atkDefDisplay = if (defVal == 0) "" else "$atkVal/$defVal"
+
+
         // Damage Calculation
         val baseDmg = weaponStats?.damage ?: 0
         val runeDmg = installedRunes.sumOf { rune ->
@@ -648,6 +664,7 @@ object PdfExportManager {
             "weapon_weight" to (weaponStats?.weight ?: item.weight).toString(),
             "weapon_dmg" to totalDmg.toString(),
             "weapon_atk" to atkDisplay,
+            "weapon_atk_def" to atkDefDisplay,
             "weapon_range" to (if (weaponStats != null) WeaponsRepository.formatWeaponRange(item.weaponType, weaponStats.range, installedRunes) else ""),
             "weapon_res" to "",
             "weapon_bind" to bindDisplay,
