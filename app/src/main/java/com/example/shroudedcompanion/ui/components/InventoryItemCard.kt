@@ -721,10 +721,9 @@ fun InventoryItemCard(
 
                     else if (item.category == ItemCategory.POTIONS) {
                         val volOzInt = item.volumePerPortionOz.toInt()
-                        val totalVolInt = item.portionCount * volOzInt
 
                         Text(
-                            text = "Portions: ${item.portionCount} | Portion Size: $volOzInt oz ($totalVolInt oz total)",
+                            text = "Portions: ${item.portionCount} | Portion Size: $volOzInt oz",
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
@@ -732,7 +731,7 @@ fun InventoryItemCard(
 
                         if (item.potionType == PotionType.ALCOHOL) {
                             Text(
-                                text = "Taste: ${item.alcoholTaste} / 10 | Alcohol Content: ${item.alcoholPerOz} alc/oz",
+                                text = "Taste: ${item.alcoholTaste} / 10 | Alcohol Content: ${item.alcoholPerOz} /oz",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Bold
                             )
@@ -753,22 +752,6 @@ fun InventoryItemCard(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-
-                        val pDc = if (item.prepDc > 0) item.prepDc else (if (item.dc > 0) item.dc else 10)
-                        val pCv = if (item.prepCv > 0) item.prepCv else (if (item.cv > 0) item.cv else 25)
-                        val pCost = if (item.prepCraftCost > 0) item.prepCraftCost else (if (item.craftCost > 0) item.craftCost else 15)
-                        val dDc = if (item.distillDc > 0) item.distillDc else 12
-                        val dCv = if (item.distillCv > 0) item.distillCv else 50
-
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "Prep Stage: DC $pDc | CV $pCv / ptn | Cost $pCost Ł / ptn",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        Text(
-                            text = "Distillation Stage: DC $dDc | CV $dCv / ptn | Cost 0 Ł",
-                            style = MaterialTheme.typography.bodySmall
-                        )
 
                         if (item.potionType != PotionType.ALCOHOL) {
                             Row(verticalAlignment = Alignment.CenterVertically) {

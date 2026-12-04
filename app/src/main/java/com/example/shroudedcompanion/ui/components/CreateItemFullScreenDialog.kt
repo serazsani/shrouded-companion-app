@@ -200,7 +200,7 @@ fun CreateItemFullScreenDialog(
 
     var potionType by remember { mutableStateOf(PotionType.SPELL_EMULATION) }
     var potionPortionCount by remember { mutableIntStateOf(1) }
-    var potionResistanceDcBonus by remember { mutableIntStateOf(1) }
+    var potionResistanceDcBonus by remember { mutableIntStateOf(0) }
     var selectedPotionTraits by remember { mutableStateOf<List<PotionTrait>>(emptyList()) }
 
     // Spell Emulation Potion States

@@ -296,7 +296,7 @@ fun CreatePotionSection(
                             Icon(Icons.Default.Remove, contentDescription = "Decrease", modifier = Modifier.size(16.dp))
                         }
                         Text(text = "$crafterInt", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp))
-                        IconButton(onClick = { onUpdateCrafterInt(crafterInt + 1) }, modifier = Modifier.size(28.dp)) {
+                        IconButton(onClick = { if (crafterInt < 13) onUpdateCrafterInt(crafterInt + 1) }, enabled = crafterInt < 13, modifier = Modifier.size(28.dp)) {
                             Icon(Icons.Default.Add, contentDescription = "Increase", modifier = Modifier.size(16.dp))
                         }
                     }
@@ -309,7 +309,7 @@ fun CreatePotionSection(
                             Icon(Icons.Default.Remove, contentDescription = "Decrease", modifier = Modifier.size(16.dp))
                         }
                         Text(text = "$crafterPotionsSkill", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp))
-                        IconButton(onClick = { onUpdateCrafterPotionsSkill(crafterPotionsSkill + 1) }, modifier = Modifier.size(28.dp)) {
+                        IconButton(onClick = { if (crafterPotionsSkill < 10) onUpdateCrafterPotionsSkill(crafterPotionsSkill + 1) }, enabled = crafterPotionsSkill < 10, modifier = Modifier.size(28.dp)) {
                             Icon(Icons.Default.Add, contentDescription = "Increase", modifier = Modifier.size(16.dp))
                         }
                     }
@@ -317,12 +317,12 @@ fun CreatePotionSection(
                     HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(text = "Resistance DC Bonus (1 - 10):", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                        IconButton(onClick = { if (potionResistanceDcBonus > 1) onUpdatePotionResistanceDcBonus(potionResistanceDcBonus - 1) }, enabled = potionResistanceDcBonus > 1, modifier = Modifier.size(28.dp)) {
+                        Text(text = "Resistance DC Bonus (0 - ${if (perkHarmacist) crafterPotionsSkill*2 else crafterPotionsSkill}):", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                        IconButton(onClick = { if (potionResistanceDcBonus > 0) onUpdatePotionResistanceDcBonus(potionResistanceDcBonus - 1) }, enabled = potionResistanceDcBonus > 0, modifier = Modifier.size(28.dp)) {
                             Icon(Icons.Default.Remove, contentDescription = "Decrease", modifier = Modifier.size(16.dp))
                         }
                         Text(text = "+$potionResistanceDcBonus", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 8.dp))
-                        IconButton(onClick = { if (potionResistanceDcBonus < 10) onUpdatePotionResistanceDcBonus(potionResistanceDcBonus + 1) }, enabled = potionResistanceDcBonus < 10, modifier = Modifier.size(28.dp)) {
+                        IconButton(onClick = { if ((perkHarmacist && potionResistanceDcBonus < crafterPotionsSkill *2) || (!perkHarmacist && potionResistanceDcBonus < crafterPotionsSkill)) onUpdatePotionResistanceDcBonus(potionResistanceDcBonus + 1) }, enabled = (perkHarmacist && potionResistanceDcBonus < crafterPotionsSkill *2) || (!perkHarmacist && potionResistanceDcBonus < crafterPotionsSkill), modifier = Modifier.size(28.dp)) {
                             Icon(Icons.Default.Add, contentDescription = "Increase", modifier = Modifier.size(16.dp))
                         }
                     }
