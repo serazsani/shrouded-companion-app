@@ -1026,8 +1026,8 @@ object SkillsRepository {
             level10Perks = listOf(
                 SkillPerk(
                     id = "potions10a",
-                    name = "Improved potency",
-                    description = "the effective potency of emulated potions increases by 1 for each 3 potency (3 increases to 4, 6 increases to 8, etc.) without affecting volume. Magic-storing potions can store 10 more Spellcasting Value worth of magic per volume.",
+                    name = "Potent",
+                    description = "the effective potency of posions and emulation potions increases by 1 for each 3 potency (3 increases to 4, 6 increases to 8, etc.) without affecting volume, DC-s, CV-s, or cost. Magic-storing potions can store 10 more Spellcasting Value worth of magic per volume.",
                     levelRequired = 10
                 ),
                 SkillPerk(

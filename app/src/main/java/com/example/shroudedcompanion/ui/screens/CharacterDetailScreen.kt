@@ -304,6 +304,7 @@ fun CharacterDetailScreen(
                         InventorySection(
                             inventory = character.inventory,
                             money = character.money,
+                            character = character,
                             onUpdateInventory = { newInv ->
                                 onUpdateInventory(newInv)
                             },

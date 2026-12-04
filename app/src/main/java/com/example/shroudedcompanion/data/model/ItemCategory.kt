@@ -6,6 +6,8 @@ enum class ItemCategory(val displayName: String, val isEquippable: Boolean) {
     ACCESSORIES("Accessories", true),
     BATTERIES("Batteries", false),
     TOOLS("Tools", false),
+    FORGERY("Forgery", false),
+    POTIONS("Potions", false),
     OTHER_LOOT("Other / Loot", false);
 
     companion object {

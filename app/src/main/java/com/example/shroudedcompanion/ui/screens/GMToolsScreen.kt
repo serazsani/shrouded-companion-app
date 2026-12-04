@@ -56,6 +56,7 @@ import com.example.shroudedcompanion.data.model.MagicObject
 import com.example.shroudedcompanion.data.model.MagicType
 import com.example.shroudedcompanion.data.model.WeaponType
 import com.example.shroudedcompanion.ui.components.AddItemCategoryDialog
+import com.example.shroudedcompanion.ui.components.CraftMorePotionDialog
 import com.example.shroudedcompanion.ui.components.CreateEncounterDialog
 import com.example.shroudedcompanion.ui.components.CreateItemFullScreenDialog
 import com.example.shroudedcompanion.ui.components.CreateMagicObjectDialog
@@ -92,6 +93,18 @@ fun createProjectFromItem(item: InventoryItem): CraftingProject {
         ItemCategory.BATTERIES -> "Battery: ${item.batterySize?.displayName ?: "Small"} (${item.tier.displayName}) [Binding: ${item.bindingValue.toInt()}, MP: ${item.mpCapacity}]"
         ItemCategory.ACCESSORIES -> "Accessory: ${item.name} (${item.tier.displayName}) [Rune Cap: ${item.capacity}]"
         ItemCategory.TOOLS -> "Tool: ${item.name} (${item.toolSize?.displayName ?: "Portable"}, ${item.tier.displayName}) [Bonus: +${item.skillBonus}]"
+        ItemCategory.FORGERY -> {
+            val subTypeStr = when (item.forgeryType) {
+                com.example.shroudedcompanion.data.repository.ForgeryType.DISGUISE -> "Disguise (${item.disguiseTier?.displayName ?: "False identity"})"
+                com.example.shroudedcompanion.data.repository.ForgeryType.ART_COPY -> "Art Copy (${item.artCopyTier?.displayName ?: "Style copy"})"
+                com.example.shroudedcompanion.data.repository.ForgeryType.SECURITY_ITEM -> "Security Item (${item.securityItemTier?.displayName ?: "Minimal"})"
+                com.example.shroudedcompanion.data.repository.ForgeryType.FALSIFIED_DOCUMENT -> "Falsified Document"
+                null -> "Forgery"
+            }
+            val revealStr = if (item.revealDc > 0) " [Reveal DC: ${item.revealDc}]" else ""
+            "Forgery: $subTypeStr$revealStr"
+        }
+        ItemCategory.POTIONS -> "Potion: ${item.name}"
         else -> "${item.category.displayName}: ${item.name} (${item.tier.displayName})"
     }
 
@@ -110,6 +123,8 @@ fun createProjectFromItem(item: InventoryItem): CraftingProject {
         }
         ItemCategory.ACCESSORIES, ItemCategory.BATTERIES -> "craft_access"
         ItemCategory.TOOLS -> "craft_tool"
+        ItemCategory.FORGERY -> "forgery"
+        ItemCategory.POTIONS -> "potions"
         else -> "craft"
     }
 
@@ -161,6 +176,7 @@ fun GMToolsScreen(
     var selectedCategoryForCreate by remember { mutableStateOf<ItemCategory?>(null) }
     var expandedItemId by remember { mutableStateOf<String?>(null) }
     var repairItemTarget by remember { mutableStateOf<InventoryItem?>(null) }
+    var craftMorePotionTarget by remember { mutableStateOf<InventoryItem?>(null) }
 
     // Dialog & UI States for GM Magic
     var showCreateMagicDialog by remember { mutableStateOf(false) }
@@ -440,7 +456,9 @@ fun GMToolsScreen(
                                                         item.category == ItemCategory.ARMOR_SHIELDS ||
                                                         item.category == ItemCategory.ACCESSORIES ||
                                                         item.category == ItemCategory.BATTERIES ||
-                                                        item.category == ItemCategory.TOOLS
+                                                        item.category == ItemCategory.TOOLS ||
+                                                        item.category == ItemCategory.FORGERY ||
+                                                        item.category == ItemCategory.POTIONS
 
                                                 InventoryItemCard(
                                                     item = item,
@@ -459,6 +477,13 @@ fun GMToolsScreen(
                                                         onUpdateGMMagicObjects(updatedMagic)
                                                     },
                                                     onRequestRepairProject = null,
+                                                    onRequestCraftMorePotion = {
+                                                        craftMorePotionTarget = item
+                                                    },
+                                                    onUpdatePortionCount = { potionItem, newCount ->
+                                                        val updated = gmInventory.map { if (it.id == potionItem.id) it.copy(portionCount = newCount) else it }
+                                                        onUpdateGMInventory(updated)
+                                                    },
                                                     onExportPdf = if (canExportPdf) { { launchExportItemPdf(item) } } else null,
                                                     onExportAsProject = if (canExportProject) { { launchExportItemProject(item) } } else null,
                                                     allInventory = gmInventory,
@@ -833,6 +858,19 @@ fun GMToolsScreen(
                 createDocumentLauncher.launch("${safeName}_repair_card.pdf")
             },
             onDismissRequest = { repairItemTarget = null }
+        )
+    }
+
+    craftMorePotionTarget?.let { targetPotion ->
+        CraftMorePotionDialog(
+            item = targetPotion,
+            onCreatePreparationProject = { prepProj ->
+                craftMorePotionTarget = null
+                pendingExport = PendingGMExport.ExportDirectProject(prepProj)
+                val safeName = prepProj.itemName.lowercase().replace(" ", "_").replace(Regex("[^a-z0-9_]"), "")
+                createDocumentLauncher.launch("${safeName}_potion_prep_card.pdf")
+            },
+            onDismissRequest = { craftMorePotionTarget = null }
         )
     }
 

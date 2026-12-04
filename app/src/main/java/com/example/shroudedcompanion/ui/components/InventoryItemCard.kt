@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Build
@@ -24,6 +25,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LocalPharmacy
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -49,7 +52,11 @@ import com.example.shroudedcompanion.data.model.ItemCategory
 import com.example.shroudedcompanion.data.model.MagicObject
 import com.example.shroudedcompanion.data.repository.AccessoryRepository
 import com.example.shroudedcompanion.data.repository.ArmorRepository
+import com.example.shroudedcompanion.data.repository.ForgeryRepository
+import com.example.shroudedcompanion.data.repository.ForgeryType
 import com.example.shroudedcompanion.data.repository.MagicRepository
+import com.example.shroudedcompanion.data.repository.PotionRepository
+import com.example.shroudedcompanion.data.repository.PotionType
 import com.example.shroudedcompanion.data.repository.SkillsRepository
 import com.example.shroudedcompanion.data.repository.ToolRepository
 import com.example.shroudedcompanion.data.repository.WeaponsRepository
@@ -67,6 +74,8 @@ fun InventoryItemCard(
     modifier: Modifier = Modifier,
     attachedItemName: String? = null,
     onRequestRepairProject: (() -> Unit)? = null,
+    onRequestCraftMorePotion: (() -> Unit)? = null,
+    onUpdatePortionCount: ((InventoryItem, Int) -> Unit)? = null,
     onExportPdf: (() -> Unit)? = null,
     onExportAsProject: (() -> Unit)? = null,
     allInventory: List<InventoryItem> = emptyList(),
@@ -103,12 +112,16 @@ fun InventoryItemCard(
                 val aTrait = ArmorRepository.ALL_ARMOR_TRAITS.find { it.id == tId }
                 val sTrait = ArmorRepository.ALL_SHIELD_TRAITS.find { it.id == tId }
                 val tTrait = ToolRepository.ALL_TOOL_TRAITS.find { it.id == tId }
+                val fTrait = ForgeryRepository.ALL_FORGERY_TRAITS.find { it.id == tId }
+                val pTrait = PotionRepository.ALL_POTION_TRAITS.find { it.id == tId }
 
                 when {
                     wTrait != null -> DisplayTraitInfo(wTrait.name, wTrait.category.displayName, wTrait.description, count)
                     aTrait != null -> DisplayTraitInfo(aTrait.name, aTrait.category.displayName, aTrait.description, count)
                     sTrait != null -> DisplayTraitInfo(sTrait.name, sTrait.category.displayName, sTrait.description, count)
                     tTrait != null -> DisplayTraitInfo(tTrait.name, tTrait.category.displayName, tTrait.description, count)
+                    fTrait != null -> DisplayTraitInfo(fTrait.name, "Forgery Trait", fTrait.description, count)
+                    pTrait != null -> DisplayTraitInfo(pTrait.name, "Potion Trait", pTrait.description, count)
                     else -> null
                 }
             }
@@ -302,11 +315,56 @@ fun InventoryItemCard(
                         }
                     }
 
-                    Text(
-                        text = item.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = item.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+
+                        if (item.category == ItemCategory.POTIONS && onUpdatePortionCount != null) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(
+                                    onClick = {
+                                        if (item.portionCount > 1) {
+                                            onUpdatePortionCount(item, item.portionCount - 1)
+                                        }
+                                    },
+                                    enabled = item.portionCount > 1,
+                                    modifier = Modifier.size(22.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Remove,
+                                        contentDescription = "Decrease Portion",
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                }
+
+                                Text(
+                                    text = "${item.portionCount} ptn",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 4.dp)
+                                )
+
+                                IconButton(
+                                    onClick = {
+                                        onUpdatePortionCount(item, item.portionCount + 1)
+                                    },
+                                    modifier = Modifier.size(22.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Add,
+                                        contentDescription = "Increase Portion",
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
 
                     if (item.category == ItemCategory.WEAPONS && item.weaponType != null) {
                         Text(
@@ -344,6 +402,46 @@ fun InventoryItemCard(
                             text = "$sizeStr Tool • ${item.tier.displayName}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.secondary
+                        )
+                    } else if (item.category == ItemCategory.FORGERY) {
+                        val subTypeStr = when (item.forgeryType) {
+                            ForgeryType.DISGUISE -> "Disguise • ${item.disguiseTier?.displayName ?: "False identity"}"
+                            ForgeryType.ART_COPY -> "Art Copy • ${item.artCopyTier?.displayName ?: "Style copy"}"
+                            ForgeryType.SECURITY_ITEM -> "Security Item • ${item.securityItemTier?.displayName ?: "Minimal"}"
+                            ForgeryType.FALSIFIED_DOCUMENT -> "Falsified Document"
+                            null -> "Forgery"
+                        }
+                        Text(
+                            text = subTypeStr,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    } else if (item.category == ItemCategory.POTIONS) {
+                        val totalVol = item.portionCount * item.volumePerPortionOz
+                        Text(
+                            text = "Potion • ${item.volumePerPortionOz} oz / ptn (${totalVol} oz total)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    }
+                }
+
+                if (item.category == ItemCategory.FORGERY && item.revealDc > 0) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(horizontal = 6.dp)
+                    ) {
+                        Text(
+                            text = "REVEAL DC",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                        Text(
+                            text = "${item.revealDc}",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
                 }
@@ -574,6 +672,133 @@ fun InventoryItemCard(
                         val cCost = if (item.craftCost > 0) item.craftCost else (toolStats?.craftCost ?: 0)
                         val bCost = if (item.value > 0) item.value else (toolStats?.buyCost ?: 0)
                         Text(text = "Crafting Cost: $cCost Ł | Buying Cost: $bCost Ł", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
+                    }
+
+                    else if (item.category == ItemCategory.FORGERY) {
+                        if (item.revealDc > 0) {
+                            Text(
+                                text = "Total Reveal DC: ${item.revealDc}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+
+                        val tierStr = when (item.forgeryType) {
+                            ForgeryType.DISGUISE -> item.disguiseTier?.displayName
+                            ForgeryType.ART_COPY -> item.artCopyTier?.displayName
+                            ForgeryType.SECURITY_ITEM -> item.securityItemTier?.displayName
+                            ForgeryType.FALSIFIED_DOCUMENT -> null
+                            null -> null
+                        }
+                        if (tierStr != null) {
+                            Text(text = "Tier: $tierStr", style = MaterialTheme.typography.bodySmall)
+                        }
+
+                        if (item.forgeryType == ForgeryType.ART_COPY) {
+                            Text(
+                                text = "Original Piece Quality: ${item.originalArtQuality?.displayName ?: "Rough"} | Original Skill Level: ${item.originalArtSkillLevel}",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(text = "Traits: $traitFormattedSummary", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                            if (resolvedTraitInfos.isNotEmpty()) {
+                                IconButton(onClick = { showTraitsInfoSheet = true }, modifier = Modifier.size(24.dp)) {
+                                    Icon(Icons.Default.Info, contentDescription = "Traits Info", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = "Crafting Cost: ${item.craftCost} Ł",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    }
+
+                    else if (item.category == ItemCategory.POTIONS) {
+                        val volOzInt = item.volumePerPortionOz.toInt()
+                        val totalVolInt = item.portionCount * volOzInt
+
+                        Text(
+                            text = "Portions: ${item.portionCount} | Portion Size: $volOzInt oz ($totalVolInt oz total)",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+
+                        if (item.potionType == PotionType.ALCOHOL) {
+                            Text(
+                                text = "Taste: ${item.alcoholTaste} / 10 | Alcohol Content: ${item.alcoholPerOz} alc/oz",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                        } else if (item.resistanceDcDisplay.isNotBlank()) {
+                            Text(
+                                text = "Resistance DC: ${item.resistanceDcDisplay}",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                        }
+
+                        if (item.potionEffectDescription.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "Effect: ${item.potionEffectDescription}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        val pDc = if (item.prepDc > 0) item.prepDc else (if (item.dc > 0) item.dc else 10)
+                        val pCv = if (item.prepCv > 0) item.prepCv else (if (item.cv > 0) item.cv else 25)
+                        val pCost = if (item.prepCraftCost > 0) item.prepCraftCost else (if (item.craftCost > 0) item.craftCost else 15)
+                        val dDc = if (item.distillDc > 0) item.distillDc else 12
+                        val dCv = if (item.distillCv > 0) item.distillCv else 50
+
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Prep Stage: DC $pDc | CV $pCv / ptn | Cost $pCost Ł / ptn",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            text = "Distillation Stage: DC $dDc | CV $dCv / ptn | Cost 0 Ł",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+
+                        if (item.potionType != PotionType.ALCOHOL) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(text = "Traits: $traitFormattedSummary", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                                if (resolvedTraitInfos.isNotEmpty()) {
+                                    IconButton(onClick = { showTraitsInfoSheet = true }, modifier = Modifier.size(24.dp)) {
+                                        Icon(Icons.Default.Info, contentDescription = "Traits Info", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                            }
+                        }
+
+                        val bCost = if (item.value > 0) item.value else (2 * item.craftCost + 5 * item.selectedTraitIds.size)
+                        Text(
+                            text = "Crafting Cost: ${item.craftCost} Ł | Buying Cost: $bCost Ł",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+
+                        if (onRequestCraftMorePotion != null) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedButton(
+                                onClick = { onRequestCraftMorePotion.invoke() }
+                            ) {
+                                Icon(Icons.Default.LocalPharmacy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Craft More")
+                            }
+                        }
                     }
 
                     else {

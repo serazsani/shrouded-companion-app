@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.shroudedcompanion.data.model.CharacterMoney
+import com.example.shroudedcompanion.data.model.CharacterProfile
 import com.example.shroudedcompanion.data.model.CraftingProject
 import com.example.shroudedcompanion.data.model.InventoryItem
 import com.example.shroudedcompanion.data.model.ItemCategory
@@ -42,6 +43,7 @@ fun InventorySection(
     onCreateCraftingProject: (CraftingProject) -> Unit,
     showCategoryDialog: Boolean,
     onCategoryDialogDismiss: () -> Unit,
+    character: CharacterProfile? = null,
     allMagicObjects: List<MagicObject> = emptyList(),
     onUpdateMagicObjects: ((List<MagicObject>) -> Unit)? = null,
     modifier: Modifier = Modifier
@@ -49,6 +51,7 @@ fun InventorySection(
     var expandedItemId by remember { mutableStateOf<String?>(null) }
     var selectedCategoryForCreate by remember { mutableStateOf<ItemCategory?>(null) }
     var repairItemTarget by remember { mutableStateOf<InventoryItem?>(null) }
+    var craftMorePotionTarget by remember { mutableStateOf<InventoryItem?>(null) }
 
     fun handleEquipToggle(item: InventoryItem, shouldEquip: Boolean) {
         val updatedList = inventory.map { existing ->
@@ -80,8 +83,27 @@ fun InventorySection(
         }
     }
 
+    fun handleUpdatePortionCount(item: InventoryItem, newPortions: Int) {
+        val clamped = kotlin.math.max(1, newPortions)
+        val updatedList = inventory.map { existing ->
+            if (existing.id == item.id) existing.copy(portionCount = clamped) else existing
+        }
+        onUpdateInventory(updatedList)
+    }
+
     fun handleAddItem(newItem: InventoryItem) {
-        val updatedList = inventory + newItem
+        val updatedList = if (newItem.category == ItemCategory.POTIONS) {
+            val existingIndex = inventory.indexOfFirst { it.category == ItemCategory.POTIONS && it.name.equals(newItem.name, ignoreCase = true) }
+            if (existingIndex >= 0) {
+                val existing = inventory[existingIndex]
+                val merged = existing.copy(portionCount = existing.portionCount + kotlin.math.max(1, newItem.portionCount))
+                inventory.toMutableList().apply { set(existingIndex, merged) }
+            } else {
+                inventory + newItem
+            }
+        } else {
+            inventory + newItem
+        }
         onUpdateInventory(updatedList)
         selectedCategoryForCreate = null
     }
@@ -267,6 +289,12 @@ fun InventorySection(
                                     onRequestRepairProject = {
                                         repairItemTarget = item
                                     },
+                                    onRequestCraftMorePotion = {
+                                        craftMorePotionTarget = item
+                                    },
+                                    onUpdatePortionCount = { targetPotion, newCount ->
+                                        handleUpdatePortionCount(targetPotion, newCount)
+                                    },
                                     allInventory = inventory,
                                     onUpdateFullInventory = { newInv ->
                                         onUpdateInventory(newInv)
@@ -297,6 +325,7 @@ fun InventorySection(
     selectedCategoryForCreate?.let { cat ->
         CreateItemFullScreenDialog(
             category = cat,
+            character = character,
             onCreateItem = { newItem ->
                 handleAddItem(newItem)
             },
@@ -316,6 +345,17 @@ fun InventorySection(
                 repairItemTarget = null
             },
             onDismissRequest = { repairItemTarget = null }
+        )
+    }
+
+    craftMorePotionTarget?.let { targetPotion ->
+        CraftMorePotionDialog(
+            item = targetPotion,
+            onCreatePreparationProject = { prepProj ->
+                onCreateCraftingProject(prepProj)
+                craftMorePotionTarget = null
+            },
+            onDismissRequest = { craftMorePotionTarget = null }
         )
     }
 }

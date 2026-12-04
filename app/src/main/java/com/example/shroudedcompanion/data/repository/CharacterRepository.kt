@@ -28,6 +28,13 @@ import com.example.shroudedcompanion.data.model.SpellRange
 import com.example.shroudedcompanion.data.model.SpellShape
 import com.example.shroudedcompanion.data.model.SpellShapeType
 import com.example.shroudedcompanion.data.model.ToolSize
+import com.example.shroudedcompanion.data.repository.ArtCopyTier
+import com.example.shroudedcompanion.data.repository.DisguiseTier
+import com.example.shroudedcompanion.data.repository.ForgeryType
+import com.example.shroudedcompanion.data.repository.OriginalArtQuality
+import com.example.shroudedcompanion.data.repository.PoisonEffectType
+import com.example.shroudedcompanion.data.repository.PotionType
+import com.example.shroudedcompanion.data.repository.SecurityItemTier
 import com.example.shroudedcompanion.data.model.WeaponDamageType
 import com.example.shroudedcompanion.data.model.WeaponSize
 import com.example.shroudedcompanion.data.model.WeaponType
@@ -128,7 +135,37 @@ class CharacterRepository(context: Context) {
             dc = iObj.optInt("dc", 0),
             craftCost = iObj.optInt("craftCost", 0),
             damageReduction = dr,
-            shieldValue = iObj.optInt("shieldValue", 0)
+            shieldValue = iObj.optInt("shieldValue", 0),
+            forgeryType = if (iObj.has("forgeryType") && !iObj.isNull("forgeryType")) ForgeryType.fromString(iObj.getString("forgeryType")) else null,
+            disguiseTier = if (iObj.has("disguiseTier") && !iObj.isNull("disguiseTier")) DisguiseTier.fromString(iObj.getString("disguiseTier")) else null,
+            artCopyTier = if (iObj.has("artCopyTier") && !iObj.isNull("artCopyTier")) ArtCopyTier.fromString(iObj.getString("artCopyTier")) else null,
+            securityItemTier = if (iObj.has("securityItemTier") && !iObj.isNull("securityItemTier")) SecurityItemTier.fromString(iObj.getString("securityItemTier")) else null,
+            originalArtQuality = if (iObj.has("originalArtQuality") && !iObj.isNull("originalArtQuality")) OriginalArtQuality.fromString(iObj.getString("originalArtQuality")) else null,
+            originalArtSkillLevel = iObj.optInt("originalArtSkillLevel", 1),
+            revealDc = iObj.optInt("revealDc", 0),
+            revealDcBonus = iObj.optInt("revealDcBonus", 0),
+            portionCount = iObj.optInt("portionCount", 1),
+            volumePerPortionOz = iObj.optDouble("volumePerPortionOz", 0.0),
+            prepDc = iObj.optInt("prepDc", 0),
+            prepCv = iObj.optInt("prepCv", 0),
+            prepCraftCost = iObj.optInt("prepCraftCost", 0),
+            distillDc = iObj.optInt("distillDc", 0),
+            distillCv = iObj.optInt("distillCv", 0),
+            potionType = if (iObj.has("potionType") && !iObj.isNull("potionType")) PotionType.fromString(iObj.getString("potionType")) else null,
+            resistanceDcBonus = iObj.optInt("resistanceDcBonus", 1),
+            resistanceDcDisplay = iObj.optString("resistanceDcDisplay", ""),
+            potionPotency = iObj.optInt("potionPotency", 1),
+            potionSvLimit = iObj.optInt("potionSvLimit", 25),
+            poisonEffect = if (iObj.has("poisonEffect") && !iObj.isNull("poisonEffect")) PoisonEffectType.fromString(iObj.getString("poisonEffect")) else null,
+            poisonValue = iObj.optInt("poisonValue", 2),
+            poisonTargetName = iObj.optString("poisonTargetName", ""),
+            alcoholTaste = iObj.optInt("alcoholTaste", 1),
+            alcoholPerOz = iObj.optDouble("alcoholPerOz", 0.1),
+            potionEffectDescription = iObj.optString("potionEffectDescription", ""),
+            perkLastingEffects = iObj.optBoolean("perkLastingEffects", false),
+            perkMedicant = iObj.optBoolean("perkMedicant", false),
+            perkPotent = iObj.optBoolean("perkPotent", false),
+            perkHarmacist = iObj.optBoolean("perkHarmacist", false)
         )
     }
 
@@ -197,6 +234,36 @@ class CharacterRepository(context: Context) {
             put("craftCost", item.craftCost)
             put("damageReduction", drObj)
             put("shieldValue", item.shieldValue)
+            put("forgeryType", item.forgeryType?.name ?: JSONObject.NULL)
+            put("disguiseTier", item.disguiseTier?.name ?: JSONObject.NULL)
+            put("artCopyTier", item.artCopyTier?.name ?: JSONObject.NULL)
+            put("securityItemTier", item.securityItemTier?.name ?: JSONObject.NULL)
+            put("originalArtQuality", item.originalArtQuality?.name ?: JSONObject.NULL)
+            put("originalArtSkillLevel", item.originalArtSkillLevel)
+            put("revealDc", item.revealDc)
+            put("revealDcBonus", item.revealDcBonus)
+            put("portionCount", item.portionCount)
+            put("volumePerPortionOz", item.volumePerPortionOz)
+            put("prepDc", item.prepDc)
+            put("prepCv", item.prepCv)
+            put("prepCraftCost", item.prepCraftCost)
+            put("distillDc", item.distillDc)
+            put("distillCv", item.distillCv)
+            put("potionType", item.potionType?.name ?: JSONObject.NULL)
+            put("resistanceDcBonus", item.resistanceDcBonus)
+            put("resistanceDcDisplay", item.resistanceDcDisplay)
+            put("potionPotency", item.potionPotency)
+            put("potionSvLimit", item.potionSvLimit)
+            put("poisonEffect", item.poisonEffect?.name ?: JSONObject.NULL)
+            put("poisonValue", item.poisonValue)
+            put("poisonTargetName", item.poisonTargetName)
+            put("alcoholTaste", item.alcoholTaste)
+            put("alcoholPerOz", item.alcoholPerOz)
+            put("potionEffectDescription", item.potionEffectDescription)
+            put("perkLastingEffects", item.perkLastingEffects)
+            put("perkMedicant", item.perkMedicant)
+            put("perkPotent", item.perkPotent)
+            put("perkHarmacist", item.perkHarmacist)
         }
     }
 

@@ -21,6 +21,9 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Inventory
+import androidx.compose.material.icons.filled.LocalPharmacy
+import com.example.shroudedcompanion.data.model.ItemCategory
+import kotlin.math.max
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -80,6 +83,38 @@ fun CraftingSection(
 
     fun handleDeleteProject(projectId: String) {
         val updatedList = craftingProjects.filter { it.id != projectId }
+        onUpdateProjects(updatedList)
+    }
+
+    fun handleCreateDistillationProject(project: CraftingProject) {
+        val assocItem = project.associatedItem ?: InventoryItem(
+            name = project.itemName,
+            category = ItemCategory.POTIONS,
+            portionCount = 1
+        )
+
+        val portions = max(1, assocItem.portionCount)
+        val distillDc = if (assocItem.distillDc > 0) assocItem.distillDc else 12
+        val baseDistillCv = if (assocItem.distillCv > 0) assocItem.distillCv else 50
+        val totalDistillCv = max(1, baseDistillCv * portions)
+        val totalVol = portions * (if (assocItem.volumePerPortionOz > 0) assocItem.volumePerPortionOz else 4.0)
+
+        val distillProject = CraftingProject(
+            name = "Distillation: ${assocItem.name}",
+            itemName = assocItem.name,
+            projectType = CraftingProjectType.POTION_DISTILLATION,
+            skillId = "potions",
+            dc = distillDc,
+            cv = totalDistillCv,
+            craftCost = 0,
+            description = "Potion Distillation: ${assocItem.name} ($portions portions, $totalVol oz total)",
+            progress = 0,
+            associatedItem = assocItem
+        )
+
+        val updatedList = craftingProjects.map { existing ->
+            if (existing.id == project.id) distillProject else existing
+        }
         onUpdateProjects(updatedList)
     }
 
@@ -284,7 +319,7 @@ fun CraftingSection(
 
                                     Spacer(modifier = Modifier.width(8.dp))
 
-                                    if (project.projectType == CraftingProjectType.CREATION && project.associatedItem != null) {
+                                    if ((project.projectType == CraftingProjectType.CREATION || project.projectType == CraftingProjectType.POTION_DISTILLATION) && project.associatedItem != null) {
                                         Button(
                                             onClick = {
                                                 onConvertToItem(project.associatedItem, project)
@@ -295,6 +330,20 @@ fun CraftingSection(
                                             Icon(imageVector = Icons.Default.Inventory, contentDescription = null, modifier = Modifier.size(16.dp))
                                             Spacer(modifier = Modifier.width(4.dp))
                                             Text("Convert to Item")
+                                        }
+
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                    } else if (project.projectType == CraftingProjectType.POTION_PREPARATION) {
+                                        Button(
+                                            onClick = {
+                                                handleCreateDistillationProject(project)
+                                            },
+                                            enabled = isCompleted,
+                                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
+                                        ) {
+                                            Icon(imageVector = Icons.Default.LocalPharmacy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("Create Distillation Project")
                                         }
 
                                         Spacer(modifier = Modifier.width(8.dp))
