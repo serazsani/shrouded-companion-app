@@ -47,6 +47,7 @@ import com.example.shroudedcompanion.data.model.EncounterProfile
 import com.example.shroudedcompanion.data.model.InventoryItem
 import com.example.shroudedcompanion.data.model.MagicObject
 import com.example.shroudedcompanion.data.repository.EncounterRepository
+import com.example.shroudedcompanion.data.calculator.StatCalculator
 import com.example.shroudedcompanion.data.repository.MagicRepository
 import com.example.shroudedcompanion.data.repository.SkillsRepository
 import com.example.shroudedcompanion.data.repository.WeaponsRepository
@@ -65,105 +66,46 @@ fun EncounterCard(
 ) {
     var showEditEquipmentDialog by remember { mutableStateOf(false) }
 
-    val isAnimal = encounter.baselineType == EncounterBaselineType.ANIMAL
-    val isConstruct = encounter.baselineType == EncounterBaselineType.CONSTRUCT
-    val isNpc = encounter.baselineType == EncounterBaselineType.PERSON
-    val animalConfig = remember(encounter.challengeRating) { AnimalRules.getConfig(encounter.challengeRating) }
-
-    val str = remember(encounter.attributes) {
-        encounter.attributes.currentValues[AttributeKey.STR] ?: encounter.attributes.rawLevels[AttributeKey.STR] ?: (if (isConstruct) 0 else 1)
-    }
-    val agi = remember(encounter.attributes) {
-        encounter.attributes.currentValues[AttributeKey.AGI] ?: encounter.attributes.rawLevels[AttributeKey.AGI] ?: (if (isConstruct) 0 else 1)
-    }
-    val vit = remember(encounter.attributes) {
-        encounter.attributes.currentValues[AttributeKey.VIT] ?: encounter.attributes.rawLevels[AttributeKey.VIT] ?: (if (isConstruct) 0 else 1)
-    }
-    val intVal = remember(encounter.attributes) {
-        encounter.attributes.currentValues[AttributeKey.INT] ?: encounter.attributes.rawLevels[AttributeKey.INT] ?: (if (isConstruct) 0 else 1)
-    }
-    val wil = remember(encounter.attributes) {
-        encounter.attributes.currentValues[AttributeKey.WIL] ?: encounter.attributes.rawLevels[AttributeKey.WIL] ?: (if (isConstruct) 0 else 1)
-    }
-    val cha = remember(encounter.attributes) {
-        encounter.attributes.currentValues[AttributeKey.CHA] ?: encounter.attributes.rawLevels[AttributeKey.CHA] ?: (if (isConstruct) 0 else 1)
-    }
-    val res = remember(encounter.attributes) {
-        encounter.attributes.currentValues[AttributeKey.RES] ?: encounter.attributes.rawLevels[AttributeKey.RES] ?: (if (isConstruct) 0 else 1)
-    }
-    val pow = remember(encounter.attributes) {
-        encounter.attributes.currentValues[AttributeKey.POW] ?: encounter.attributes.rawLevels[AttributeKey.POW] ?: (if (isConstruct) 0 else 1)
-    }
-    val igr = remember(encounter.attributes) {
-        encounter.attributes.currentValues[AttributeKey.IGR] ?: encounter.attributes.rawLevels[AttributeKey.IGR] ?: (if (isConstruct) 0 else 1)
+    val stats = remember(encounter, gmInventory, gmMagicObjects) {
+        StatCalculator.calculateEncounterStats(encounter, gmInventory, gmMagicObjects)
     }
 
-    val traitCounts = remember(encounter.selectedTraitIds) {
-        encounter.selectedTraitIds.groupingBy { it }.eachCount()
-    }
+    val isAnimal = stats.isAnimal
+    val isConstruct = stats.isConstruct
+    val isNpc = stats.isNpc
 
-    val selectedTraitsList = remember(encounter.selectedTraitIds) {
-        encounter.selectedTraitIds.mapNotNull { tId ->
-            EncounterRepository.ALL_ENCOUNTER_TRAITS.find { it.id == tId }
-        }
-    }
+    val str = stats.str
+    val agi = stats.agi
+    val vit = stats.vit
+    val intVal = stats.intVal
+    val wil = stats.wil
+    val cha = stats.cha
+    val res = stats.res
+    val pow = stats.pow
+    val igr = stats.igr
 
-    val resolvedTraits = remember(traitCounts) {
-        traitCounts.mapNotNull { (tId, count) ->
-            val trait = EncounterRepository.ALL_ENCOUNTER_TRAITS.find { it.id == tId }
-            if (trait != null) {
-                if (count > 1) "${trait.name} × $count" else trait.name
-            } else null
-        }
-    }
+    val maxHp = stats.maxHp
+    val initiative = stats.initiative
+    val br = stats.br
+    val mr = stats.mr
+    val sr = stats.sr
+    val er = stats.er
 
-    val traitHpBonus = remember(selectedTraitsList) {
-        selectedTraitsList.sumOf { it.hpBonus + it.hpBonusPerRating * (encounter.challengeRating.ordinal +1 ) }
-    }
+    val cas = stats.cas
+    val mas = stats.mas
 
-    // Skills & Perks Lookup
-    val enduranceLvl = remember(encounter.skills) { encounter.skills.getSkillState("end").level }
-    val concLvl = remember(encounter.skills) { encounter.skills.getSkillState("conc").level }
-    val stabLvl = remember(encounter.skills) { encounter.skills.getSkillState("stab").level }
-    val resistLvl = remember(encounter.skills) { encounter.skills.getSkillState("scresist").level }
-    val tacticsLvl = remember(encounter.skills) { encounter.skills.getSkillState("tactics").level }
-    val hasEmpathy5b = remember(encounter.skills) { encounter.skills.getSkillState("empathy").selectedPerkIds.contains("empathy5b") }
-    val hasEnd5b = remember(encounter.skills) { encounter.skills.getSkillState("end").selectedPerkIds.contains("end5b") }
-    val hasEnd10b = remember(encounter.skills) { encounter.skills.getSkillState("end").selectedPerkIds.contains("end10b") }
+    val totalDrPhysical = stats.totalDr.physical
+    val totalDrFire = stats.totalDr.fire
+    val totalDrIce = stats.totalDr.ice
+    val totalDrElectric = stats.totalDr.electric
+    val totalDrLight = stats.totalDr.light
+    val totalDrShadow = stats.totalDr.shadow
+    val totalDrUniversal = stats.totalDr.universal
 
-    // Max HP Calculation
-    val baseRatingHp = if (isAnimal) animalConfig.baseHp else 0
-    val maxHp = remember(isConstruct, isAnimal, vit, wil, res, baseRatingHp, traitHpBonus, enduranceLvl, hasEnd5b, hasEnd10b) {
-        if (isConstruct) {
-            vit * 3 + traitHpBonus
-        } else if (isAnimal) {
-            vit + wil + res + baseRatingHp + traitHpBonus + (if (selectedTraitsList.any { it.isDoubleVit } ) vit else 0)
-        } else {
-            vit + wil + res + (if (hasEnd5b) enduranceLvl else 0) + (if (hasEnd10b) vit else 0)
-        }
-    }
+    val unarmedAtk = stats.unarmedAtk
+    val unarmedDmg = stats.unarmedDmg
 
-    // Resistances Calculation
-    val br = remember(isConstruct, vit, enduranceLvl, str) {
-        vit + enduranceLvl
-    }
-    val mr = remember(isConstruct, wil, concLvl) {
-        if (isConstruct) concLvl * 2 else wil + concLvl
-    }
-    val sr = remember(isConstruct, res, stabLvl) {
-        if (isConstruct) stabLvl * 2 else res + stabLvl
-    }
-    val er = remember(isConstruct, resistLvl, pow) {
-        if (isConstruct) resistLvl * 2 else pow + resistLvl
-    }
-
-    // Action Economy & Initiative
-    val traitCaBonus = remember(selectedTraitsList) {
-        selectedTraitsList.sumOf { it.caBonus }
-    }
-    val cas = (agi / 4) + 1 + traitCaBonus
-    val mas = pow / 4
-    val initiative = agi + intVal + tacticsLvl + (if (hasEmpathy5b) cha else 0)
+    val resolvedTraits = stats.resolvedTraits
 
     // Equipment Resolutions
     val assignedWeapon = remember(encounter.assignedWeaponId, gmInventory) {
@@ -181,41 +123,6 @@ fun EncounterCard(
     val assignedRunes = remember(encounter.assignedRuneIds, gmMagicObjects) {
         encounter.assignedRuneIds.mapNotNull { id -> gmMagicObjects.find { it.id == id } }
     }
-
-    // Armor DR lifted directly from stored items
-    val armorDrPhysical = (assignedSoft?.damageReduction?.physical ?: 0) + (assignedHard?.damageReduction?.physical ?: 0)
-    val armorDrFire = (assignedSoft?.damageReduction?.fire ?: 0) + (assignedHard?.damageReduction?.fire ?: 0)
-    val armorDrIce = (assignedSoft?.damageReduction?.ice ?: 0) + (assignedHard?.damageReduction?.ice ?: 0)
-    val armorDrElectric = (assignedSoft?.damageReduction?.electric ?: 0) + (assignedHard?.damageReduction?.electric ?: 0)
-    val armorDrLight = (assignedSoft?.damageReduction?.light ?: 0) + (assignedHard?.damageReduction?.light ?: 0)
-    val armorDrShadow = (assignedSoft?.damageReduction?.shadow ?: 0) + (assignedHard?.damageReduction?.shadow ?: 0)
-    val armorDrUniversal = (assignedSoft?.damageReduction?.universal ?: 0) + (assignedHard?.damageReduction?.universal ?: 0)
-
-    // Trait DR calculations
-    val traitDrPhysical = selectedTraitsList.sumOf { it.damageReduction.physical + it.physDrPerRating * (encounter.challengeRating.ordinal + 1) }
-    val traitDrFire = selectedTraitsList.sumOf { it.damageReduction.fire }
-    val traitDrIce = selectedTraitsList.sumOf { it.damageReduction.ice }
-    val traitDrElectric = selectedTraitsList.sumOf { it.damageReduction.electric }
-    val traitDrLight = selectedTraitsList.sumOf { it.damageReduction.light }
-    val traitDrShadow = selectedTraitsList.sumOf { it.damageReduction.shadow }
-    val traitDrUniversal = selectedTraitsList.sumOf { it.damageReduction.universal }
-
-    val totalDrPhysical = armorDrPhysical + traitDrPhysical
-    val totalDrFire = armorDrFire + (encounter.allocatedElementalDr["fire"] ?: 0) + traitDrFire
-    val totalDrIce = armorDrIce + (encounter.allocatedElementalDr["ice"] ?: 0) + traitDrIce
-    val totalDrElectric = armorDrElectric + (encounter.allocatedElementalDr["electric"] ?: 0) + traitDrElectric
-    val totalDrLight = armorDrLight + (encounter.allocatedElementalDr["light"] ?: 0) + traitDrLight
-    val totalDrShadow = armorDrShadow + (encounter.allocatedElementalDr["shadow"] ?: 0) + traitDrShadow
-    val totalDrUniversal = armorDrUniversal + traitDrUniversal + if (hasEnd5b) 1 else 0 + if (hasEnd10b) 1 else 0
-
-    // Unarmed Attack calculation
-    val unarmedSkillLevel = remember(encounter.skills) {
-        encounter.skills.getSkillState("unarmed").level
-    }
-    val isAgileStrike = selectedTraitsList.any { it.isAgileStrike }
-    val ratingBaseDmg = if (isAnimal) animalConfig.baseUnarmedDmg else 0
-    val unarmedAtk = unarmedSkillLevel + maxOf(str, agi)
-    val unarmedDmg = (if (isAgileStrike) agi / 2 else str / 2) + ratingBaseDmg
 
     // Trained Skills List for display
     val trainedSkillsSummary = remember(encounter.skills) {

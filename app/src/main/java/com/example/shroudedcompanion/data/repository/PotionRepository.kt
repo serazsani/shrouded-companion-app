@@ -1,5 +1,6 @@
 package com.example.shroudedcompanion.data.repository
 
+import com.example.shroudedcompanion.data.static.PotionTraitsData
 import kotlin.math.ceil
 import kotlin.math.max
 
@@ -91,9 +92,14 @@ data class PotionTrait(
     val applicableToMagicStoring: Boolean = true,
     val applicableToPoison: Boolean = true,
     val requiresMedicantPerk: Boolean = false,
-    val dcModifier: Int = 0,
-    val cvPercentModifier: Double = 0.0,
+    val prepDcModifier: Int = 0,
+    val distDcModifier: Int = 0,
+    val prepCvPercentModifier: Double = 0.0,
+    val distCvPercentModifier: Double = 0.0,
     val craftCostFlat: Int = 0,
+    val craftCostPercentModifier: Double = 0.0,
+    val craftCostByPotency: Int = 0,
+    val craftCostByPoison: Int = 0,
     val volumeIncrementOz: Int = 0,
     val reducesVolumeQuarter: Boolean = false,
     val isMedicine: Boolean = false
@@ -113,82 +119,8 @@ data class CalculatedPotionStats(
 
 object PotionRepository {
 
-    val ALL_POTION_TRAITS: List<PotionTrait> = listOf(
-        PotionTrait(
-            id = "medicine",
-            name = "Medicine",
-            description = "Converts the emulation potion into a concentrated medicinal dose of 1 oz. Increases Prep DC by SV/potency, Distill DC by potency, and doubles Prep & Distill CV.",
-            applicableToEmulation = true,
-            applicableToMagicStoring = false,
-            applicableToPoison = false,
-            requiresMedicantPerk = true,
-            isMedicine = true
-        ),
-        PotionTrait(
-            id = "long_shelf_life",
-            name = "Long Shelf Life",
-            description = "Prevents chemical or magical degradation over long periods of storage.",
-            dcModifier = 1,
-            cvPercentModifier = 0.10,
-            craftCostFlat = 5
-        ),
-        PotionTrait(
-            id = "concentrated_extract",
-            name = "Concentrated Extract",
-            description = "Reduces final volume per portion by 1/4 calculated after other volume increments.",
-            dcModifier = 2,
-            cvPercentModifier = 0.25,
-            craftCostFlat = 10,
-            reducesVolumeQuarter = true
-        ),
-        PotionTrait(
-            id = "masked_taste",
-            name = "Masked Taste",
-            description = "Conceals the bitter or pungent odor and flavor of active ingredients.",
-            dcModifier = 2,
-            cvPercentModifier = 0.15,
-            craftCostFlat = 5
-        ),
-        PotionTrait(
-            id = "stabilized_emulsion",
-            name = "Stabilized Emulsion",
-            description = "Prevents separation of active ingredients under extreme temperature fluctuations.",
-            dcModifier = 1,
-            cvPercentModifier = 0.15,
-            craftCostFlat = 5
-        ),
-        PotionTrait(
-            id = "fast_acting_catalyst",
-            name = "Fast-Acting Catalyst",
-            description = "Accelerates metabolic absorption upon contact, ingestion, or administration (+1 oz volume).",
-            dcModifier = 2,
-            cvPercentModifier = 0.25,
-            craftCostFlat = 15,
-            volumeIncrementOz = 1
-        ),
-        PotionTrait(
-            id = "painful",
-            name = "Painful",
-            description = "Causes severe localized pain and shock upon administration.",
-            applicableToEmulation = false,
-            applicableToMagicStoring = false,
-            applicableToPoison = true,
-            dcModifier = 2,
-            cvPercentModifier = 0.20,
-            craftCostFlat = 10
-        ),
-        PotionTrait(
-            id = "odorless_volatile",
-            name = "Odorless Volatile",
-            description = "Makes the poison completely odorless and colorless, rendering it undetectable in food or drink.",
-            applicableToEmulation = false,
-            applicableToMagicStoring = false,
-            applicableToPoison = true,
-            dcModifier = 3,
-            cvPercentModifier = 0.25,
-            craftCostFlat = 15
-        )
-    )
+    val ALL_POTION_TRAITS: List<PotionTrait> get() = PotionTraitsData.ALL_POTION_TRAITS
+
 
     fun getTraitsForType(potionType: PotionType, hasMedicantPerk: Boolean = false): List<PotionTrait> {
         if (potionType == PotionType.ALCOHOL) return emptyList()
@@ -197,7 +129,7 @@ object PotionRepository {
                 PotionType.SPELL_EMULATION -> trait.applicableToEmulation
                 PotionType.MAGIC_STORING -> trait.applicableToMagicStoring
                 PotionType.POISON -> trait.applicableToPoison
-                PotionType.ALCOHOL -> false
+                else -> false
             }
             val perkMatch = !trait.requiresMedicantPerk || hasMedicantPerk
             typeMatch && perkMatch
@@ -300,7 +232,7 @@ object PotionRepository {
         spellShortDescription: String = "",
         selectedTraits: List<PotionTrait> = emptyList()
     ): CalculatedPotionStats {
-        val maxResistBonus = if (hasHarmacist) 20 else 10
+        val maxResistBonus = if (hasHarmacist) 2*crafterPotionsSkill else crafterPotionsSkill
         val safeBonus = resistanceDcBonus.coerceIn(1, maxResistBonus)
 
         val effectivePotency = if (hasPotent) potency + (potency / 3) else potency
@@ -309,28 +241,34 @@ object PotionRepository {
         val cvSv = if (hasLastingEffects) max(1, totalSv - durationSvMod) else totalSv
         val bonusResistCv = if (hasHarmacist) 0 else (5 * safeBonus)
 
-        val traitDc = selectedTraits.sumOf { it.dcModifier }
-        val traitCvPct = selectedTraits.sumOf { it.cvPercentModifier }
+        val traitPrepDc = selectedTraits.sumOf { it.prepDcModifier }
+        val traitDistDc = selectedTraits.sumOf { it.distDcModifier }
+
+        val traitPrepCvPct = selectedTraits.sumOf { it.prepCvPercentModifier }
+        val traitDistCvPct = selectedTraits.sumOf { it.distCvPercentModifier }
+
         val traitCraftCostFlat = selectedTraits.sumOf { it.craftCostFlat }
+        val traitCraftCostPcnt = selectedTraits.sumOf { it.craftCostPercentModifier }
+        val traitCraftCostPotency = selectedTraits.sumOf { it.craftCostByPotency }
 
         val hasMedicine = selectedTraits.any { it.isMedicine }
         val medicinePrepDc = if (hasMedicine) svPerPotency else 0
         val medicineDistillDc = if (hasMedicine) potency else 0
         val medicineCvMultiplier = if (hasMedicine) 2.0 else 1.0
 
-        val rawPrepCost = (totalSv / 10.0 * skillDifficulty) + (5 * safeBonus) + traitCraftCostFlat
+        val rawPrepCost = ((totalSv / 10.0 * skillDifficulty) + (5 * safeBonus) + traitCraftCostFlat + traitCraftCostPotency * potency ) * (1 + traitCraftCostPcnt )
         val prepCraftCost = max(0, ceil(rawPrepCost).toInt())
 
-        val prepDc = max(1, 5 + svPerPotency + max(0, durationIncrement) + safeBonus + traitDc + medicinePrepDc)
-        val prepCv = max(1, ceil((cvSv + bonusResistCv) * (1.0 + traitCvPct) * medicineCvMultiplier).toInt())
+        val prepDc = max(1, 5 + svPerPotency + max(0, durationIncrement) + safeBonus + traitPrepDc + medicinePrepDc)
+        val prepCv = max(1, ceil((cvSv + bonusResistCv) * (1.0 + traitPrepCvPct) * medicineCvMultiplier).toInt())
 
-        val distillDc = max(1, 5 + svPerPotency + potency + medicineDistillDc)
-        val distillCv = max(1, ceil(((cvSv / 25.0) * skillDifficulty) * (1.0 + traitCvPct) * medicineCvMultiplier).toInt())
+        val distillDc = max(1, 5 + svPerPotency + potency + medicineDistillDc + traitDistDc)
+        val distillCv = max(1, ceil(((cvSv / 25.0) * skillDifficulty) * (1.0 + traitDistCvPct) * medicineCvMultiplier).toInt())
 
         val rawVolumeOz = max(1.0, ceil(potency / 2.0))
         val finalVolumeOz = calculateFinalVolume(rawVolumeOz, selectedTraits)
 
-        val buyCost = (2 * prepCraftCost) + (5 * selectedTraits.size)
+        val buyCost = (2 * prepCraftCost) + (5 * selectedTraits.size) + if (selectedTraits.any { it.isMedicine }) 5 else 0
 
         val effDesc = if (hasPotent && effectivePotency > potency) {
             "$spellShortDescription (Potent Perk: Effective Potency $effectivePotency)"
@@ -369,18 +307,23 @@ object PotionRepository {
 
         val bonusResistCv = if (hasHarmacist) 0 else (5 * safeBonus)
 
-        val traitDc = selectedTraits.sumOf { it.dcModifier }
-        val traitCvPct = selectedTraits.sumOf { it.cvPercentModifier }
-        val traitCraftCostFlat = selectedTraits.sumOf { it.craftCostFlat }
+        val traitPrepDc = selectedTraits.sumOf { it.prepDcModifier }
+        val traitDistDc = selectedTraits.sumOf { it.distDcModifier }
 
-        val rawPrepCost = (safeLimit / 20.0) + (5 * safeBonus) + traitCraftCostFlat
+        val traitPrepCvPct = selectedTraits.sumOf { it.prepCvPercentModifier }
+        val traitDistCvPct = selectedTraits.sumOf { it.distCvPercentModifier }
+
+        val traitCraftCostFlat = selectedTraits.sumOf { it.craftCostFlat }
+        val traitCraftCostPcnt = selectedTraits.sumOf { it.craftCostPercentModifier }
+
+        val rawPrepCost = ((safeLimit / 20.0) + (5 * safeBonus) + traitCraftCostFlat ) * (1 + traitCraftCostPcnt)
         val prepCraftCost = max(0, ceil(rawPrepCost).toInt())
 
-        val prepDc = max(1, 5 + ceil(safeLimit / 25.0).toInt() + traitDc)
-        val prepCv = max(1, ceil(((safeLimit / 5.0) + bonusResistCv) * (1.0 + traitCvPct)).toInt())
+        val prepDc = max(1, 5 + ceil(safeLimit / 25.0).toInt() + traitPrepDc)
+        val prepCv = max(1, ceil(((safeLimit / 5.0) + bonusResistCv) * (1.0 + traitPrepCvPct)).toInt())
 
-        val distillDc = max(1, 5 + ceil(2.0 * safeLimit / 25.0).toInt() + safeBonus)
-        val distillCv = max(1, ceil(((safeLimit / 2.0) + bonusResistCv) * (1.0 + traitCvPct)).toInt())
+        val distillDc = max(1, 5 + ceil(2.0 * safeLimit / 25.0).toInt() + safeBonus + traitDistDc)
+        val distillCv = max(1, ceil(((safeLimit / 2.0) + bonusResistCv) * (1.0 + traitDistCvPct)).toInt())
 
         val svPerOz = if (hasPotent) 35.0 else 25.0
         val rawVolumeOz = max(1.0, ceil(safeLimit / svPerOz))
@@ -420,20 +363,27 @@ object PotionRepository {
 
         val bonusResistCv = if (hasHarmacist) 0 else (5 * safeBonus)
 
-        val traitDc = selectedTraits.sumOf { it.dcModifier }
-        val traitCvPct = selectedTraits.sumOf { it.cvPercentModifier }
+        val traitPrepDc = selectedTraits.sumOf { it.prepDcModifier }
+        val traitDistDc = selectedTraits.sumOf { it.distDcModifier }
+
+        val traitPrepCvPct = selectedTraits.sumOf { it.prepCvPercentModifier }
+        val traitDistCvPct = selectedTraits.sumOf { it.distCvPercentModifier }
+
         val traitCraftCostFlat = selectedTraits.sumOf { it.craftCostFlat }
+        val traitCraftCostPcnt = selectedTraits.sumOf { it.craftCostPercentModifier }
+        val traitCraftCostPoison = selectedTraits.sumOf { it.craftCostByPoison }
+        val traitCraftCostPotency = selectedTraits.sumOf { it.craftCostByPotency }
 
         val baseResistDc = crafterInt.coerceIn(1, 13) + crafterPotionsSkill.coerceIn(1, 10) + effectivePotency + safeBonus
 
-        val rawPrepCost = ((safePotency * poisonVal) + (5 * safeBonus) + traitCraftCostFlat).toDouble()
+        val rawPrepCost = ((safePotency * poisonVal) + (5 * safeBonus) + traitCraftCostFlat + traitCraftCostPoison * poisonVal + traitCraftCostPotency * potency).toDouble() * (1 + traitCraftCostPcnt)
         val prepCraftCost = max(0, ceil(rawPrepCost).toInt())
 
-        val prepDc = max(1, 5 + poisonVal + effectivePotency + safeBonus + traitDc)
-        val prepCv = max(1, ceil(((safePotency * poisonVal) + bonusResistCv) * (1.0 + traitCvPct)).toInt())
+        val prepDc = max(1, 5 + poisonVal + effectivePotency + safeBonus + traitPrepDc)
+        val prepCv = max(1, ceil(((safePotency * poisonVal) + bonusResistCv) * (1.0 + traitPrepCvPct)).toInt())
 
-        val distillDc = max(1, 5 + poisonVal + safePotency + safeBonus)
-        val distillCv = max(1, ceil(((2 * safePotency * poisonVal) + bonusResistCv) * (1.0 + traitCvPct)).toInt())
+        val distillDc = max(1, 5 + poisonVal + safePotency + safeBonus + traitDistDc)
+        val distillCv = max(1, ceil(((2 * safePotency * poisonVal) + bonusResistCv) * (1.0 + traitDistCvPct)).toInt())
 
         val rawVolumeOz = max(1.0, ceil((poisonVal + safePotency) / 4.0))
         val finalVolumeOz = calculateFinalVolume(rawVolumeOz, selectedTraits)

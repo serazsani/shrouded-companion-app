@@ -33,7 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.shroudedcompanion.data.model.AttributeKey
+import com.example.shroudedcompanion.data.calculator.StatCalculator
 import com.example.shroudedcompanion.data.model.CalculatedShieldStats
 import com.example.shroudedcompanion.data.model.CalculatedWeaponStats
 import com.example.shroudedcompanion.data.model.CharacterProfile
@@ -52,16 +52,6 @@ import com.example.shroudedcompanion.data.repository.ArmorRepository
 import com.example.shroudedcompanion.data.repository.MagicRepository
 import com.example.shroudedcompanion.data.repository.WeaponsRepository
 
-private data class WeaponDmgResult(
-    val totalDmg: Int,
-    val bonusDmgStr: String?
-)
-
-private data class SpellDmgResult(
-    val value: Int,
-    val label: String
-)
-
 @Composable
 fun CombatSection(
     character: CharacterProfile,
@@ -79,162 +69,27 @@ fun CombatSection(
         }
     }
 
-    val muscleScale = character.background.muscleComposition
+    val stats = remember(character) { StatCalculator.calculateCharacterStats(character) }
 
-    // Trained perks set across all skills
-    val trainedPerkIds = remember(character.skills) {
-        character.skills.skillsMap.values.flatMap { it.selectedPerkIds }.toSet()
-    }
+    val str = stats.str
+    val agi = stats.agi
+    val pow = stats.pow
 
-    // Attributes
-    val str = character.attributes.getCurrentValue(AttributeKey.STR, muscleScale)
-    val vit = character.attributes.getCurrentValue(AttributeKey.VIT, muscleScale)
-    val wil = character.attributes.getCurrentValue(AttributeKey.WIL, muscleScale)
-    val res = character.attributes.getCurrentValue(AttributeKey.RES, muscleScale)
-    val agi = character.attributes.getCurrentValue(AttributeKey.AGI, muscleScale)
-    val intVal = character.attributes.getCurrentValue(AttributeKey.INT, muscleScale)
-    val cha = character.attributes.getCurrentValue(AttributeKey.CHA, muscleScale)
-    val pow = character.attributes.getCurrentValue(AttributeKey.POW, muscleScale)
+    val maxHp = stats.maxHp
+    val initiative = stats.initiative
 
-    // Skill levels
-    val endSkillLevel = character.skills.getSkillState("end").level
-    val tacticsSkillLevel = character.skills.getSkillState("tactics").level
-    val concSkillLevel = character.skills.getSkillState("conc").level
-    val stabSkillLevel = character.skills.getSkillState("stab").level
-    val scresistSkillLevel = character.skills.getSkillState("scresist").level
+    val br = stats.br
+    val mr = stats.mr
+    val sr = stats.sr
+    val er = stats.er
 
-    // Perk checks
-    val hasEnd5b = trainedPerkIds.contains("end5b")
-    val hasEnd10b = trainedPerkIds.contains("end10b")
-    val hasEmpathy5b = trainedPerkIds.contains("empathy5b")
-
-    // Calculations
-    // Max HP = VIT + WIL + RES + (if "end5b" perk trained, "end" skill level) + (if "end10b" perk trained, VIT once more)
-    val maxHp = vit + wil + res + (if (hasEnd5b) endSkillLevel else 0) + (if (hasEnd10b) vit else 0)
-
-    // Initiative = AGI + INT + "tactics" skill + (if "empathy5b" perk trained, CHA)
-    val initiative = agi + intVal + tacticsSkillLevel + (if (hasEmpathy5b) cha else 0)
-
-    // Resistances: BR = VIT + "end", MR = WIL + "conc", SR = RES + "stab", ER = POW + "scresist"
-    val br = vit + endSkillLevel
-    val mr = wil + concSkillLevel
-    val sr = res + stabSkillLevel
-    val er = pow + scresistSkillLevel
-
-    // Carry & Encumbrance calculations
-    val hasEnd5a = trainedPerkIds.contains("end5a")
-    val hasEnd10a = trainedPerkIds.contains("end10a")
-    val armorCarryBonus = remember(character.inventory) {
-        character.inventory
-            .filter { it.isEquipped && it.category == ItemCategory.ARMOR_SHIELDS && it.armorType != null }
-            .sumOf { item ->
-                val traits = item.selectedTraitIds.mapNotNull { tId -> ArmorRepository.ALL_ARMOR_TRAITS.find { it.id == tId } }
-                traits.sumOf { it.carryModifier }
-            }
-    }
-    val carryCapacity = str + (if (hasEnd5a) endSkillLevel / 2 else 0) + (if (hasEnd10a) str else 0) + armorCarryBonus
-
-    val totalEquippedWeight = remember(character.inventory) {
-        character.inventory
-            .filter { it.isEquipped && it.attachedItemId == null }
-            .sumOf { item ->
-                val baseW = when (item.category) {
-                    ItemCategory.WEAPONS if item.weaponType != null && item.weaponSize != null -> {
-                        val traits = item.selectedTraitIds.mapNotNull { tId -> WeaponsRepository.ALL_WEAPON_TRAITS.find { it.id == tId } }
-                        WeaponsRepository.calculateWeaponStats(item.weaponType, item.weaponSize, item.weaponDamageType, item.tier, traits).weight
-                    }
-                    ItemCategory.ARMOR_SHIELDS if item.armorType != null -> {
-                        val traits = item.selectedTraitIds.mapNotNull { tId -> ArmorRepository.ALL_ARMOR_TRAITS.find { it.id == tId } }
-                        ArmorRepository.calculateArmorStats(item.armorType, item.tier, traits).weight
-                    }
-                    ItemCategory.ARMOR_SHIELDS if item.shieldSize != null -> {
-                        val traits = item.selectedTraitIds.mapNotNull { tId -> ArmorRepository.ALL_SHIELD_TRAITS.find { it.id == tId } }
-                        ArmorRepository.calculateShieldStats(item.shieldSize, item.tier, traits).weight
-                    }
-                    else -> item.weight
-                }
-                val installedBatteriesW = character.inventory
-                    .filter { it.category == ItemCategory.BATTERIES && (it.attachedItemId == item.id || item.installedBatteryIds.contains(it.id)) }
-                    .sumOf { it.weight }
-                baseW + installedBatteriesW
-            }
-    }
-
-    val encumbranceLevel = when {
-        totalEquippedWeight <= carryCapacity -> "None"
-        totalEquippedWeight <= carryCapacity + 2 -> "Light"
-        totalEquippedWeight <= carryCapacity * 2 -> "Heavy"
-        else -> "Over"
-    }
-
-    val agiReduction = when (encumbranceLevel) {
-        "None" -> 0
-        "Light" -> 1
-        "Heavy" -> 4
-        else -> 0
-    }
-
-    // Action counts: CA affected by encumbrance, MA = POW/4 (rounded down)
-    val combatActions = if (encumbranceLevel == "Over") {
-        0
-    } else {
-        val effectiveAgi = (agi - agiReduction).coerceAtLeast(0)
-        (effectiveAgi / 4) + 1
-    }
-    val magicActions = pow / 4
-
-    // Equipped armors & shield for DR calculation
-    val equippedArmorsAndShields = remember(character.inventory) {
-        character.inventory.filter { it.isEquipped && it.category == ItemCategory.ARMOR_SHIELDS }
-    }
-
-    val totalDr = remember(equippedArmorsAndShields, hasEnd5b, hasEnd10b) {
-        var phys = 0
-        var fire = 0
-        var ice = 0
-        var elec = 0
-        var light = 0
-        var shadow = 0
-        var univ = 0
-
-        for (item in equippedArmorsAndShields) {
-            val dr = item.damageReduction
-            var itemPhys = dr.physical
-            var itemUniv = dr.universal
-
-            // If damageReduction was not explicitly pre-computed on armor item, calculate via ArmorRepository
-            if (itemPhys == 0 && itemUniv == 0 && item.armorType != null) {
-                val selectedTraits = item.selectedTraitIds.mapNotNull { tId ->
-                    ArmorRepository.ALL_ARMOR_TRAITS.find { it.id == tId }
-                }
-                val calc = ArmorRepository.calculateArmorStats(item.armorType, item.tier, selectedTraits)
-                itemPhys = calc.physicalDr
-                itemUniv = calc.universalDr
-            }
-
-            phys += itemPhys
-            fire += dr.fire
-            ice += dr.ice
-            elec += dr.electric
-            light += dr.light
-            shadow += dr.shadow
-            univ += itemUniv
-        }
-
-        // Perk Universal DR: +1 if end5b, +1 if end10b
-        if (hasEnd5b) univ += 1
-        if (hasEnd10b) univ += 1
-
-        DamageReduction(
-            physical = phys,
-            fire = fire,
-            ice = ice,
-            electric = elec,
-            light = light,
-            shadow = shadow,
-            universal = univ
-        )
-    }
+    val carryCapacity = stats.carryCapacity
+    val totalEquippedWeight = stats.totalEquippedWeight
+    val encumbranceLevel = stats.encumbranceLevel
+    val combatActions = stats.combatActions
+    val magicActions = stats.magicActions
+    val totalDr = stats.totalDr
+    val trainedPerkIds = stats.trainedPerkIds
 
     // Grouped lists for equipped gear
     val equippedWeapons = remember(character.inventory) {
@@ -690,6 +545,8 @@ fun CombatSection(
                     DrBadge(title = "Universal", value = totalDr.universal, isHighlight = true, modifier = Modifier.weight(2f))
                 }
 
+                val hasEnd5b = trainedPerkIds.contains("end5b")
+                val hasEnd10b = trainedPerkIds.contains("end10b")
                 if (hasEnd5b || hasEnd10b) {
                     Spacer(modifier = Modifier.height(8.dp))
                     val perkNotes = mutableListOf<String>()
@@ -708,8 +565,8 @@ fun CombatSection(
         // Section: Equipped Weapons
         EquippedGroupHeader(title = "Equipped Weapons (${equippedWeapons.size})")
         if (equippedWeapons.isEmpty()) {
-            val weaponAtk = calculateWeaponAtk(mockUnarmedItem, null, character.skills, str, agi, pow, trainedPerkIds)
-            val weaponDmgResult = calculateWeaponDmg(mockUnarmedItem, null, emptyList(), str, agi, trainedPerkIds)
+            val weaponAtk = StatCalculator.calculateWeaponAtk(mockUnarmedItem, null, character.skills, str, agi, pow, trainedPerkIds)
+            val weaponDmgResult = StatCalculator.calculateWeaponDmg(mockUnarmedItem, null, emptyList(), str, agi, trainedPerkIds)
 
             InventoryItemCard(
                 item = mockUnarmedItem,
@@ -739,8 +596,8 @@ fun CombatSection(
                     )
                 } else null
 
-                val weaponAtk = calculateWeaponAtk(weapon, weaponStats, character.skills, str, agi, pow, trainedPerkIds)
-                val weaponDmgResult = calculateWeaponDmg(weapon, weaponStats, installedRunes, str, agi, trainedPerkIds)
+                val weaponAtk = StatCalculator.calculateWeaponAtk(weapon, weaponStats, character.skills, str, agi, pow, trainedPerkIds)
+                val weaponDmgResult = StatCalculator.calculateWeaponDmg(weapon, weaponStats, installedRunes, str, agi, trainedPerkIds)
 
                 InventoryItemCard(
                     item = weapon,
@@ -780,8 +637,8 @@ fun CombatSection(
                     )
                 } else null
 
-                val shieldAtk = calculateShieldAtk(shield, character.skills, str, agi, trainedPerkIds)
-                val shieldSv = calculateShieldSv(shield, shieldStats, character.skills, agi)
+                val shieldAtk = StatCalculator.calculateShieldAtk(shield, character.skills, str, agi, trainedPerkIds)
+                val shieldSv = StatCalculator.calculateShieldSv(shield, shieldStats, character.skills, agi)
 
                 InventoryItemCard(
                     item = shield,
@@ -813,8 +670,8 @@ fun CombatSection(
             EmptyGroupPlaceholder(text = "No spells equipped")
         } else {
             equippedSpells.forEach { spell ->
-                val spellAtk = calculateSpellAtk(spell, character.skills, pow, trainedPerkIds)
-                val spellDmgResult = calculateSpellDmgOrHeal(spell, pow, trainedPerkIds)
+                val spellAtk = StatCalculator.calculateSpellAtk(spell, character.skills, pow, trainedPerkIds)
+                val spellDmgResult = StatCalculator.calculateSpellDmgOrHeal(spell, pow, trainedPerkIds)
 
                 MagicObjectCard(
                     magicObject = spell,
@@ -837,164 +694,6 @@ fun CombatSection(
             }
         }
     }
-}
-
-private fun calculateWeaponAtk(
-    item: InventoryItem,
-    weaponStats: CalculatedWeaponStats?,
-    characterSkills: CharacterSkills,
-    str: Int,
-    agi: Int,
-    pow: Int,
-    trainedPerks: Set<String>
-): Int {
-    val isMagicWeapon = item.weaponType == WeaponType.MAGIC
-    return if (isMagicWeapon) {
-        val associatedSkillId = item.associatedSkillId ?: weaponStats?.associatedSkillId ?: "sctarget"
-        val skillLvl = characterSkills.getSkillState(associatedSkillId).level
-        skillLvl + pow
-    } else {
-        val associatedSkillId = item.associatedSkillId ?: weaponStats?.associatedSkillId ?: ""
-        val skillLvl = characterSkills.getSkillState(associatedSkillId).level
-        val attrBonus = if (trainedPerks.contains("unarmed5b") && str > agi) str else agi
-        skillLvl + attrBonus
-    }
-}
-
-private fun calculateWeaponDmg(
-    item: InventoryItem,
-    weaponStats: CalculatedWeaponStats?,
-    installedRunes: List<MagicObject>,
-    str: Int,
-    agi: Int,
-    trainedPerks: Set<String>
-): WeaponDmgResult {
-    val baseDmg = weaponStats?.damage ?: 0
-
-    val runeDmg = installedRunes.sumOf { rune ->
-        val gDef = MagicRepository.ALL_MAGIC_FRAMES.flatMap { f -> f.glyphs }.find { g -> g.id == rune.glyphId && g.damageType != null }
-        if (gDef != null) rune.potency else 0
-    }
-
-    var bonusDmg = 0
-    var attrName = "STR"
-
-    val weaponType = item.weaponType
-    val size = item.weaponSize ?: WeaponSize.ONE_HANDED
-
-    if (weaponType == WeaponType.MELEE || weaponType == WeaponType.UNARMED) {
-        val useAgi = when {
-            size == WeaponSize.ONE_HANDED && trainedPerks.contains("mw1h5b") && agi > str -> true
-            trainedPerks.contains("mw1h10b") && agi > str -> true
-            else -> false
-        }
-        val attrValue = if (useAgi) agi else str
-        attrName = if (useAgi) "AGI" else "STR"
-
-        bonusDmg = when (size) {
-            WeaponSize.ONE_HANDED -> attrValue / 2
-            WeaponSize.TWO_HANDED -> attrValue
-            WeaponSize.HEAVY -> (attrValue * 1.5).toInt()
-        }
-    } else if (weaponType == WeaponType.BOW) {
-        val hasHeavyDraw = item.selectedTraitIds.contains("trait_heavy_draw")
-        if (hasHeavyDraw) {
-            attrName = "STR"
-            bonusDmg = when (size) {
-                WeaponSize.TWO_HANDED -> str / 2
-                WeaponSize.HEAVY -> str
-                else -> 0
-            }
-        }
-    }
-
-    val totalDmg = baseDmg + runeDmg + bonusDmg
-    val bonusDmgStr = if (bonusDmg > 0) "+ $bonusDmg ($attrName)" else null
-
-    return WeaponDmgResult(totalDmg, bonusDmgStr)
-}
-
-private fun calculateShieldAtk(
-    item: InventoryItem,
-    characterSkills: CharacterSkills,
-    str: Int,
-    agi: Int,
-    trainedPerks: Set<String>
-): Int {
-    val associatedSkillId = item.associatedSkillId ?: "shields"
-    val skillLvl = characterSkills.getSkillState(associatedSkillId).level
-    val attrBonus = if (trainedPerks.contains("unarmed5b") && str > agi) str else agi
-    return skillLvl + attrBonus
-}
-
-private fun calculateShieldSv(
-    item: InventoryItem,
-    shieldStats: CalculatedShieldStats?,
-    characterSkills: CharacterSkills,
-    agi: Int
-): Int {
-    val shieldsSkillLvl = characterSkills.getSkillState("shields").level
-    val baseItemSv = shieldStats?.shieldValue ?: item.shieldValue
-
-    val hasAgile = item.selectedTraitIds.contains("shield_agile")
-    val agileBonus = if (hasAgile) {
-        val maxAllowedBonus = (10 - baseItemSv).coerceAtLeast(0)
-        minOf(agi / 2, maxAllowedBonus)
-    } else {
-        0
-    }
-
-    val effectiveItemSv = baseItemSv + agileBonus
-    return minOf(shieldsSkillLvl, effectiveItemSv)
-}
-
-private fun calculateSpellAtk(
-    magicObject: MagicObject,
-    characterSkills: CharacterSkills,
-    pow: Int,
-    trainedPerks: Set<String>
-): Int {
-    val sctargetLvl = characterSkills.getSkillState("sctarget").level
-    val spellSkillLvl = characterSkills.getSkillState(magicObject.associatedSkillId).level
-
-    val attackSkill = if (magicObject.range == SpellRange.MELEE && spellSkillLvl > sctargetLvl) {
-        spellSkillLvl
-    } else {
-        sctargetLvl
-    }
-
-    var baseAtk = attackSkill + pow
-
-    if (magicObject.useGestures && trainedPerks.contains("scgesture5b") && magicObject.range != SpellRange.MELEE) {
-        val gestureLvl = characterSkills.getSkillState("scgesture").level
-        baseAtk += (gestureLvl / 2)
-    }
-
-    return baseAtk
-}
-
-private fun calculateSpellDmgOrHeal(
-    magicObject: MagicObject,
-    pow: Int,
-    trainedPerks: Set<String>
-): SpellDmgResult {
-    if (magicObject.glyphId == "glyph_medical_provide_cure") {
-        val baseHeal = magicObject.potency
-        val medicalBonus = if (trainedPerks.contains("medical5a")) pow / 2 else 0
-        return SpellDmgResult(baseHeal + medicalBonus, "HEAL")
-    }
-
-    val frameDef = MagicRepository.ALL_MAGIC_FRAMES.find { it.id == magicObject.frameId }
-    val glyphDef = frameDef?.glyphs?.find { it.id == magicObject.glyphId }
-
-    if (glyphDef?.damageType != null) {
-        val baseDmg = magicObject.potency
-        val powBonus = pow / 2
-        val heatBonus = if (trainedPerks.contains("heat5b") && glyphDef.damageType == WeaponDamageType.FIRE) pow / 2 else 0
-        return SpellDmgResult(baseDmg + powBonus + heatBonus, "DMG")
-    }
-
-    return SpellDmgResult(0, "DMG")
 }
 
 @Composable
