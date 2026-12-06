@@ -100,12 +100,12 @@ fun CharactersListScreen(
                         Button(onClick = onCreateNewCharacter) {
                             Icon(imageVector = Icons.Default.Add, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("+ New Character")
+                            Text("New Character")
                         }
                         OutlinedButton(onClick = onImportCharacter) {
                             Icon(imageVector = Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("-> Import existing character")
+                            Text("Import existing character")
                         }
                     }
                 }
