@@ -380,6 +380,11 @@ class CharacterRepository(context: Context) {
                             parseInventoryItemFromJsonObject(assocItemObj)
                         } else null
 
+                        val assocMagicObj = pObj.optJSONObject("associatedMagicObject")
+                        val assocMagic = if (assocMagicObj != null) {
+                            parseMagicObjectFromJsonObject(assocMagicObj)
+                        } else null
+
                         val proj = CraftingProject(
                             id = pObj.getString("id"),
                             name = pObj.getString("name"),
@@ -392,6 +397,7 @@ class CharacterRepository(context: Context) {
                             description = pObj.optString("description", ""),
                             progress = pObj.optInt("progress", 0),
                             associatedItem = assocItem,
+                            associatedMagicObject = assocMagic,
                             createdAt = pObj.optLong("createdAt", System.currentTimeMillis())
                         )
                         projectList.add(proj)
@@ -576,6 +582,9 @@ class CharacterRepository(context: Context) {
                     if (proj.associatedItem != null) {
                         put("associatedItem", serializeInventoryItemToJsonObject(proj.associatedItem))
                     }
+                    if (proj.associatedMagicObject != null) {
+                        put("associatedMagicObject", serializeMagicObjectToJsonObject(proj.associatedMagicObject))
+                    }
                 }
                 projJsonArray.put(pObj)
             }
@@ -732,6 +741,11 @@ class CharacterRepository(context: Context) {
             parseInventoryItemFromJsonObject(assocItemObj)
         } else null
 
+        val assocMagicObj = pObj.optJSONObject("associatedMagicObject")
+        val assocMagic = if (assocMagicObj != null) {
+            parseMagicObjectFromJsonObject(assocMagicObj)
+        } else null
+
         return CraftingProject(
             id = pObj.getString("id"),
             name = pObj.getString("name"),
@@ -744,6 +758,7 @@ class CharacterRepository(context: Context) {
             description = pObj.optString("description", ""),
             progress = pObj.optInt("progress", 0),
             associatedItem = assocItem,
+            associatedMagicObject = assocMagic,
             createdAt = pObj.optLong("createdAt", System.currentTimeMillis())
         )
     }
@@ -763,6 +778,9 @@ class CharacterRepository(context: Context) {
             put("createdAt", proj.createdAt)
             if (proj.associatedItem != null) {
                 put("associatedItem", serializeInventoryItemToJsonObject(proj.associatedItem))
+            }
+            if (proj.associatedMagicObject != null) {
+                put("associatedMagicObject", serializeMagicObjectToJsonObject(proj.associatedMagicObject))
             }
         }
     }

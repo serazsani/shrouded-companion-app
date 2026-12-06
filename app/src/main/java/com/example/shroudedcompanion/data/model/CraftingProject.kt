@@ -14,6 +14,7 @@ data class CraftingProject(
     val description: String,
     val progress: Int = 0,
     val associatedItem: InventoryItem? = null,
+    val associatedMagicObject: MagicObject? = null,
     val createdAt: Long = System.currentTimeMillis()
 ) {
     val isCompleted: Boolean get() = progress >= cv

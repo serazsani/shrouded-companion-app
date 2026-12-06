@@ -39,10 +39,11 @@ import com.example.shroudedcompanion.data.model.HybridizationScale
 fun AttributePointPoolCard(
     totalSpent: Int,
     modifier: Modifier = Modifier,
-    maxPoints: Int = CharacterAttributes.TOTAL_CREATION_POINTS
+    maxPoints: Int = CharacterAttributes.TOTAL_CREATION_POINTS,
+    isImportMode: Boolean = false
 ) {
-    val isOverBudget = totalSpent > maxPoints
-    val isUnspent = totalSpent < maxPoints
+    val isOverBudget = !isImportMode && totalSpent > maxPoints
+    val isUnspent = !isImportMode && totalSpent < maxPoints
     val isExact50 = totalSpent == maxPoints
 
     Card(
@@ -60,12 +61,12 @@ fun AttributePointPoolCard(
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "Attribute Point Pool",
+                        text = if (isImportMode) "Attribute Point Pool (Import Mode)" else "Attribute Point Pool",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    if (isExact50) {
+                    if (isExact50 || isImportMode) {
                         Spacer(modifier = Modifier.size(6.dp))
                         Icon(
                             imageVector = Icons.Default.CheckCircle,
@@ -78,13 +79,15 @@ fun AttributePointPoolCard(
 
                 Text(
                     text = when {
+                        isImportMode -> "$totalSpent total attribute points spent"
                         isOverBudget -> "Over budget by ${totalSpent - maxPoints} pts!"
-                        isUnspent -> "Unspent: ${maxPoints - totalSpent} pts remaining (All 50 required)"
+                        isUnspent -> "Unspent: ${maxPoints - totalSpent} pts remaining"
                         else -> "All 50 attribute points allocated!"
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    fontWeight = if (!isExact50) FontWeight.SemiBold else FontWeight.Normal,
+                    fontWeight = if (!isExact50 && !isImportMode) FontWeight.SemiBold else FontWeight.Normal,
                     color = when {
+                        isImportMode -> Color(0xFF2E7D32)
                         isOverBudget -> MaterialTheme.colorScheme.error
                         isUnspent -> MaterialTheme.colorScheme.tertiary
                         else -> Color(0xFF2E7D32)
@@ -99,7 +102,7 @@ fun AttributePointPoolCard(
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
                 Text(
-                    text = "$totalSpent / $maxPoints",
+                    text = if (isImportMode) "$totalSpent pts" else "$totalSpent / $maxPoints",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimary

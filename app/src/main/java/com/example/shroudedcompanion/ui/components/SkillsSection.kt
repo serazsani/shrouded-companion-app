@@ -59,7 +59,8 @@ fun SkillsSection(
     onLearnSkill: (String, Int) -> Unit,
     onScience5bTargetChange: (String?) -> Unit = {},
     modifier: Modifier = Modifier,
-    pinnedSkillHeader: (@Composable () -> Unit)? = null
+    pinnedSkillHeader: (@Composable () -> Unit)? = null,
+    isImportMode: Boolean = false
 ) {
     val selectedCount = characterSkills.getSelectedSkillsCount()
     val maxSelectable = CharacterSkills.MAX_SELECTED_SKILLS_CREATION
@@ -68,6 +69,8 @@ fun SkillsSection(
     val poolStatus = remember(characterSkills, characterAttributes, characterBackground) {
         SkillPointCalculator.calculatePools(characterSkills, characterAttributes, characterBackground)
     }
+
+    val showOverBudgetWarning = poolStatus.isOverBudget && !isImportMode
 
     val allPerkIds = remember(characterSkills) {
         characterSkills.skillsMap.values.flatMap { it.selectedPerkIds }.toSet()
@@ -85,7 +88,7 @@ fun SkillsSection(
                     .fillMaxWidth()
                     .padding(bottom = 12.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = if (poolStatus.isOverBudget) MaterialTheme.colorScheme.errorContainer
+                    containerColor = if (showOverBudgetWarning) MaterialTheme.colorScheme.errorContainer
                     else MaterialTheme.colorScheme.primaryContainer
                 )
             ) {
@@ -100,17 +103,18 @@ fun SkillsSection(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Skill Point Pools",
+                                text = if (isImportMode) "Skill Point Pools (Import Mode)" else "Skill Point Pools",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = if (poolStatus.isOverBudget) MaterialTheme.colorScheme.onErrorContainer
+                                color = if (showOverBudgetWarning) MaterialTheme.colorScheme.onErrorContainer
                                 else MaterialTheme.colorScheme.onPrimaryContainer
                             )
                             Text(
-                                text = if (poolStatus.isOverBudget) "Over General Pool budget!"
+                                text = if (showOverBudgetWarning) "Over General Pool budget!"
+                                else if (isImportMode) "Selected Skills: $selectedCount / $maxSelectable (No pool limit)"
                                 else "Selected Skills: $selectedCount / $maxSelectable",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = if (poolStatus.isOverBudget) MaterialTheme.colorScheme.error
+                                color = if (showOverBudgetWarning) MaterialTheme.colorScheme.error
                                 else MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                             )
                         }
@@ -178,7 +182,7 @@ fun SkillsSection(
                                 .weight(1f)
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(
-                                    if (poolStatus.isOverBudget) MaterialTheme.colorScheme.error
+                                    if (showOverBudgetWarning) MaterialTheme.colorScheme.error
                                     else MaterialTheme.colorScheme.tertiaryContainer
                                 )
                                 .padding(8.dp)
@@ -187,14 +191,14 @@ fun SkillsSection(
                                 Text(
                                     text = "General",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (poolStatus.isOverBudget) MaterialTheme.colorScheme.onError
+                                    color = if (showOverBudgetWarning) MaterialTheme.colorScheme.onError
                                     else MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f)
                                 )
                                 Text(
                                     text = "${poolStatus.generalPoolSpent.toInt()} / ${poolStatus.generalPoolMax}",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (poolStatus.isOverBudget) MaterialTheme.colorScheme.onError
+                                    color = if (showOverBudgetWarning) MaterialTheme.colorScheme.onError
                                     else MaterialTheme.colorScheme.onTertiaryContainer
                                 )
                             }
@@ -395,7 +399,8 @@ fun SkillsSection(
                                     onSkillXpChange = { newXp ->
                                         onSkillXpChange(skill.id, newXp)
                                     },
-                                    onScience5bTargetChange = onScience5bTargetChange
+                                    onScience5bTargetChange = onScience5bTargetChange,
+                                    isImportMode = isImportMode
                                 )
 
                                 Spacer(modifier = Modifier.height(8.dp))

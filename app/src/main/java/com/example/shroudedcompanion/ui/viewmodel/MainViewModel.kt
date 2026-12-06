@@ -36,7 +36,8 @@ data class MainUiState(
     val gmInventory: List<InventoryItem> = emptyList(),
     val gmMagicObjects: List<MagicObject> = emptyList(),
     val gmCraftingProjects: List<CraftingProject> = emptyList(),
-    val encounters: List<EncounterProfile> = emptyList()
+    val encounters: List<EncounterProfile> = emptyList(),
+    val isImportMode: Boolean = false
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -90,7 +91,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun navigateTo(screen: AppScreen) {
-        _uiState.update { it.copy(currentScreen = screen) }
+        _uiState.update {
+            it.copy(
+                currentScreen = screen,
+                isImportMode = if (screen == AppScreen.CREATE_CHARACTER) it.isImportMode else false
+            )
+        }
+    }
+
+    fun navigateToCreateCharacter(isImportMode: Boolean = false) {
+        _uiState.update {
+            it.copy(
+                currentScreen = AppScreen.CREATE_CHARACTER,
+                isImportMode = isImportMode
+            )
+        }
     }
 
     fun openCharacter(character: CharacterProfile) {

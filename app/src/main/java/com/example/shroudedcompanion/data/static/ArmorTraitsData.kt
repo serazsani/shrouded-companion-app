@@ -347,6 +347,7 @@ object ArmorTraitsData {
         )
     )
 
+
     val ALL_SHIELD_TRAITS: List<ShieldTrait> = listOf(
         ShieldTrait(
             id = "shield_agile",

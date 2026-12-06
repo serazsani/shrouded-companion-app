@@ -6,64 +6,94 @@ object ForgeryTraitsData {
 
     val ALL_FORGERY_TRAITS: List<ForgeryTrait> = listOf(
         ForgeryTrait(
-            id = "forgery_cool",
-            name = "Cool Factor",
-            description = "Reduced stress levels give 1 Advantage to Stealth and Thievery checks when wearing or using the item.",
+            id = "magical_signature_copy",
+            name = "Magical Signature Copy",
+            description = "Copies magical essence imprints or aura signatures to bypass mystical scanners and aura detection.",
             applicableToDisguise = true,
             applicableToSecurity = true,
             dcModifier = 3,
             cvModifier = 25,
-            craftCostModifier = 0.10
+            craftCostModifier = 0.30
         ),
         ForgeryTrait(
-            id = "forgery_double",
-            name = "Double concealment",
-            description = "When a Perception check is passed against a Reveal DC, or when a security item is found, roll Persuasion + Charisma against MR to pass the item off as a regular item or outfit.",
+            id = "biometric_replication",
+            name = "Biometric Replication",
+            description = "Includes synthetic DNA, dermal ridges, or retinal spoofing for advanced biometric scanners.",
             applicableToDisguise = true,
             applicableToSecurity = true,
-            dcModifier = 5,
-            cvModifier = 25,
-            craftCostModifier = 0.10
+            dcModifier = 2,
+            cvModifier = 20,
+            craftCostModifier = 0.25
         ),
         ForgeryTrait(
-            id = "forgery_hidden",
-            name = "Hidden weapon",
-            description = "Only applicable to Disguises. A one handed weapon of any type can be concealed inside the disguise. It has the same Reveal DC as the disguise itself and can be produced as part of the Action for an attack using it.",
+            id = "voice_synthesizer",
+            name = "Voice Synthesizer",
+            description = "Incorporates vocal tract modifiers or acoustic modulation to mimic specific voice cadence and frequency.",
             applicableToDisguise = true,
             applicableToSecurity = false,
-            dcModifier = 3,
-            cvModifier = 50,
-            craftCostModifier = 0.10
-        ),
-        ForgeryTrait(
-            id = "forgery_inside_out",
-            name = "Inside-out",
-            description = "Only applicable to Disguises. Reduces the put-on time to a minute. ",
-            applicableToDisguise = true,
-            applicableToSecurity = false,
-            dcModifier = 5,
-            cvModifier = 50,
+            dcModifier = 2,
+            cvModifier = 15,
             craftCostModifier = 0.20
         ),
         ForgeryTrait(
-            id = "forgery_psychic",
-            name = "Psychic paper",
-            description = "Subtle mental influence gives 1 Advantage to Persuasion and Intimidation checks when wearing or using the item.",
+            id = "thermal_masking",
+            name = "Thermal Masking",
+            description = "Regulates surface heat emission to disguise bodily or hardware thermal signatures against infrared detection.",
             applicableToDisguise = true,
             applicableToSecurity = true,
-            dcModifier = 3,
-            cvModifier = 25,
-            craftCostModifier = 0.10
+            dcModifier = 2,
+            cvModifier = 15,
+            craftCostModifier = 0.20
         ),
         ForgeryTrait(
-            id = "forgery_trick",
-            name = "Trick of the light",
-            description = "When a Perception check is passed against a Reveal DC, force the inspector to reroll the check once.",
+            id = "dynamic_response_pattern",
+            name = "Dynamic Response Pattern",
+            description = "Adapts state or credentials dynamically when actively probed by security protocols or interrogators.",
             applicableToDisguise = true,
             applicableToSecurity = true,
             dcModifier = 3,
-            cvModifier = 25,
-            craftCostModifier = 0.10
+            cvModifier = 30,
+            craftCostModifier = 0.35
+        ),
+        ForgeryTrait(
+            id = "encrypted_core",
+            name = "Encrypted Core",
+            description = "Hardware encryption layers that resist physical tamper, signal interception, and digital extraction.",
+            applicableToDisguise = false,
+            applicableToSecurity = true,
+            dcModifier = 2,
+            cvModifier = 20,
+            craftCostModifier = 0.25
+        ),
+        ForgeryTrait(
+            id = "micro_texture_finish",
+            name = "Micro-Texture Finish",
+            description = "High-precision surface micro-etching that mimics natural wear, material grain, and physical feel.",
+            applicableToDisguise = true,
+            applicableToSecurity = true,
+            dcModifier = 1,
+            cvModifier = 10,
+            craftCostModifier = 0.15
+        ),
+        ForgeryTrait(
+            id = "self_destruct_wipe",
+            name = "Self-Destruct Wipe",
+            description = "Safely disintegrates or overwrites internal credentials upon unauthorized breach or failed access attempt.",
+            applicableToDisguise = true,
+            applicableToSecurity = true,
+            dcModifier = 2,
+            cvModifier = 15,
+            craftCostModifier = 0.20
+        ),
+        ForgeryTrait(
+            id = "holographic_overlay",
+            name = "Holographic Overlay",
+            description = "Projects dynamic sub-dermal or surface visual overlays to alter fine visual details and light reflections.",
+            applicableToDisguise = true,
+            applicableToSecurity = true,
+            dcModifier = 2,
+            cvModifier = 20,
+            craftCostModifier = 0.25
         )
     )
 }

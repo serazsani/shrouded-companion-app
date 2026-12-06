@@ -51,6 +51,7 @@ import com.example.shroudedcompanion.ui.components.SkillsSection
 @Composable
 fun CreateCharacterScreen(
     canCancel: Boolean,
+    isImportMode: Boolean = false,
     onCreateCharacter: (String, CharacterBackground, CharacterAttributes, CharacterSkills, CharacterMoney) -> Unit,
     onCancel: () -> Unit
 ) {
@@ -76,7 +77,7 @@ fun CreateCharacterScreen(
     }
 
     fun tryNavigateToTab(targetTab: Int) {
-        if (targetTab == 2) {
+        if (!isImportMode && targetTab == 2) {
             if (totalSpent != 50) {
                 attributeWarningMessage = "All 50 attribute points must be spent before proceeding to skills! (Currently: $totalSpent/50)"
                 selectedTabIndex = 1
@@ -91,10 +92,10 @@ fun CreateCharacterScreen(
         if (name.isBlank()) {
             isNameError = true
             selectedTabIndex = 0
-        } else if (totalSpent != 50) {
+        } else if (!isImportMode && totalSpent != 50) {
             attributeWarningMessage = "All 50 attribute points must be spent before finishing creation! (Currently: $totalSpent/50)"
             selectedTabIndex = 1
-        } else if (skillPoolStatus.isOverBudget) {
+        } else if (!isImportMode && skillPoolStatus.isOverBudget) {
             skillWarningMessage = "Cannot finish character creation: General skill point pool is over budget! (${skillPoolStatus.generalPoolSpent.toInt()}/40)"
             selectedTabIndex = 2
         } else {
@@ -146,7 +147,7 @@ fun CreateCharacterScreen(
                     .padding(16.dp)
             ) {
                 Text(
-                    text = "New Character Profile",
+                    text = if (isImportMode) "Import Character Profile" else "New Character Profile",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -193,7 +194,7 @@ fun CreateCharacterScreen(
             )
         }
 
-        if (attributeWarningMessage != null && selectedTabIndex == 1) {
+        if (!isImportMode && attributeWarningMessage != null && selectedTabIndex == 1) {
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -222,7 +223,7 @@ fun CreateCharacterScreen(
             }
         }
 
-        if ((skillWarningMessage != null || skillPoolStatus.isOverBudget) && selectedTabIndex == 2) {
+        if (!isImportMode && (skillWarningMessage != null || skillPoolStatus.isOverBudget) && selectedTabIndex == 2) {
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -255,15 +256,17 @@ fun CreateCharacterScreen(
         if (selectedTabIndex == 1) {
             AttributePointPoolCard(
                 totalSpent = totalSpent,
+                isImportMode = isImportMode,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
             )
         } else if (selectedTabIndex == 2) {
+            val showOverBudgetWarning = skillPoolStatus.isOverBudget && !isImportMode
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = if (skillPoolStatus.isOverBudget) MaterialTheme.colorScheme.errorContainer
+                    containerColor = if (showOverBudgetWarning) MaterialTheme.colorScheme.errorContainer
                     else MaterialTheme.colorScheme.primaryContainer
                 )
             ) {
@@ -274,10 +277,13 @@ fun CreateCharacterScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Pools — Gen/Combat: ${skillPoolStatus.bodyPoolSpent.toInt()}/${skillPoolStatus.bodyPoolMax} | Know/Magic: ${skillPoolStatus.mindPoolSpent.toInt()}/${skillPoolStatus.mindPoolMax} | Gen: ${skillPoolStatus.generalPoolSpent.toInt()}/40",
+                        text = if (isImportMode)
+                            "Import Mode - Skill points not tracked!"
+                        else
+                            "Pools — Gen/Combat: ${skillPoolStatus.bodyPoolSpent.toInt()}/${skillPoolStatus.bodyPoolMax} | Know/Magic: ${skillPoolStatus.mindPoolSpent.toInt()}/${skillPoolStatus.mindPoolMax} | Gen: ${skillPoolStatus.generalPoolSpent.toInt()}/40",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        color = if (skillPoolStatus.isOverBudget) MaterialTheme.colorScheme.onErrorContainer
+                        color = if (showOverBudgetWarning) MaterialTheme.colorScheme.onErrorContainer
                         else MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.weight(1f)
                     )
@@ -329,6 +335,7 @@ fun CreateCharacterScreen(
                         characterAttributes = attributes,
                         characterBackground = background,
                         isCreationPhase = true,
+                        isImportMode = isImportMode,
                         onSkillSelectToggle = { skillId, selected ->
                             val currentMap = skills.skillsMap.toMutableMap()
                             val existing = skills.getSkillState(skillId)
@@ -342,13 +349,24 @@ fun CreateCharacterScreen(
                         onSkillLevelChange = { skillId, newLevel ->
                             val currentMap = skills.skillsMap.toMutableMap()
                             val existing = skills.getSkillState(skillId)
+                            val skillDef = SkillsRepository.getSkillById(skillId)
 
-                            // Rule: Perks are ONLY available for prelude skills or skills at level 5 or higher
                             val updatedPerkSet = if (newLevel < 5) {
                                 if (existing.isPreludeSkill && existing.preludePerkId != null) {
                                     setOf(existing.preludePerkId) // Keep free prelude perk
                                 } else {
                                     emptySet() // Clear perks if level drops below 5
+                                }
+                            } else if (newLevel < 10) {
+                                val level10Ids = skillDef?.level10Perks?.map { it.id }?.toSet() ?: emptySet()
+                                val perksWithoutLvl10 = existing.selectedPerkIds.filterNot { it in level10Ids }
+                                val preludeId = existing.preludePerkId
+                                val nonPrelude = perksWithoutLvl10.filter { it != preludeId }
+                                if (nonPrelude.size > 1) {
+                                    val keptNonPrelude = nonPrelude.take(1).toSet()
+                                    if (preludeId != null) keptNonPrelude + preludeId else keptNonPrelude
+                                } else {
+                                    perksWithoutLvl10.toSet()
                                 }
                             } else {
                                 existing.selectedPerkIds
@@ -366,6 +384,7 @@ fun CreateCharacterScreen(
                         onPerkToggle = { skillId, perkId ->
                             val currentMap = skills.skillsMap.toMutableMap()
                             val existing = skills.getSkillState(skillId)
+                            val skillDef = SkillsRepository.getSkillById(skillId)
                             val perkSet = existing.selectedPerkIds.toMutableSet()
                             var preludePerkId = existing.preludePerkId
 
@@ -374,15 +393,40 @@ fun CreateCharacterScreen(
                                 if (preludePerkId == perkId) {
                                     preludePerkId = perkSet.firstOrNull()
                                 }
+                                if (perkId.endsWith("5a")) {
+                                    perkSet.remove(perkId.replace("5a", "10a"))
+                                } else if (perkId.endsWith("5b")) {
+                                    perkSet.remove(perkId.replace("5b", "10b"))
+                                }
                             } else {
-                                if (existing.isPreludeSkill) {
-                                    if (preludePerkId == null) {
-                                        preludePerkId = perkId
+                                val isLevel10Perk = skillDef?.level10Perks?.any { it.id == perkId } == true
+                                if (isLevel10Perk) {
+                                    val basePerkId = if (perkId.endsWith("10a")) perkId.replace("10a", "5a")
+                                    else if (perkId.endsWith("10b")) perkId.replace("10b", "5b")
+                                    else ""
+                                    val isBaseSelected = basePerkId.isBlank() || perkSet.contains(basePerkId)
+                                    if (existing.level >= 10 && isBaseSelected) {
+                                        perkSet.add(perkId)
                                     }
-                                    perkSet.add(perkId)
                                 } else {
-                                    perkSet.clear()
-                                    perkSet.add(perkId)
+                                    if (existing.isPreludeSkill) {
+                                        if (preludePerkId == null) {
+                                            preludePerkId = perkId
+                                        }
+                                        perkSet.add(perkId)
+                                    } else {
+                                        val nonPreludePerks = perkSet.filter { it != preludePerkId }
+                                        val maxAllowed = if (existing.level >= 10) 2 else 1
+                                        if (nonPreludePerks.size >= maxAllowed) {
+                                            val toRemove = nonPreludePerks.firstOrNull { !it.endsWith("10a") && !it.endsWith("10b") }
+                                            if (toRemove != null) {
+                                                perkSet.remove(toRemove)
+                                                if (toRemove.endsWith("5a")) perkSet.remove(toRemove.replace("5a", "10a"))
+                                                if (toRemove.endsWith("5b")) perkSet.remove(toRemove.replace("5b", "10b"))
+                                            }
+                                        }
+                                        perkSet.add(perkId)
+                                    }
                                 }
                             }
 
@@ -485,10 +529,10 @@ fun CreateCharacterScreen(
                 } else {
                     Button(
                         onClick = { submit() },
-                        enabled = !skillPoolStatus.isOverBudget,
+                        enabled = isImportMode || !skillPoolStatus.isOverBudget,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Finish & Create")
+                        Text(if (isImportMode) "Finish & Import" else "Finish & Create")
                     }
                 }
             }

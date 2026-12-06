@@ -81,13 +81,14 @@ fun SkillCard(
     onSetPreludeSkill: () -> Unit,
     onSkillXpChange: (Int) -> Unit,
     onScience5bTargetChange: (String?) -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isImportMode: Boolean = false
 ) {
     val isSelected = skillState.isSelected
     val associatedAttr = skill.associatedAttribute
     val currentAttrValue = characterAttributes.getCurrentValue(associatedAttr, characterBackground.muscleComposition)
 
-    val maxLevel = if (isCreationPhase) 9 else 10
+    val maxLevel = if (isCreationPhase && !isImportMode) 9 else 10
 
     var showScience5bTargetDialog by remember { mutableStateOf(false) }
 
@@ -725,11 +726,13 @@ fun SkillCard(
                             else ""
 
                             val isBasePerkSelected = basePerkId.isBlank() || skillState.selectedPerkIds.contains(basePerkId)
+                            val isLevel10Unlocked = skillState.level >= 10 && isBasePerkSelected
 
                             val canBuyLvl10 = !isCreationPhase && !isPerkSelected &&
-                                    skillState.level >= 10 &&
-                                    isBasePerkSelected &&
+                                    isLevel10Unlocked &&
                                     availableTotalXp >= level10CostXp
+
+                            val canToggleLvl10Creation = isCreationPhase && isLevel10Unlocked
 
                             Card(
                                 modifier = Modifier
@@ -746,19 +749,49 @@ fun SkillCard(
                                         .padding(10.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Star,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
-                                        tint = MaterialTheme.colorScheme.tertiary
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = perk.name,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.Bold
+                                    if (isCreationPhase) {
+                                        Checkbox(
+                                            checked = isPerkSelected,
+                                            onCheckedChange = {
+                                                onPerkToggle(perk.id)
+                                            },
+                                            enabled = canToggleLvl10Creation
                                         )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Default.Star,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                            tint = MaterialTheme.colorScheme.tertiary
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                    }
+
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                text = perk.name,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            if (isCreationPhase && !isLevel10Unlocked) {
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(6.dp))
+                                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                                ) {
+                                                    Text(
+                                                        text = if (skillState.level < 10) "Requires Lvl 10" else "Requires ${basePerkId.uppercase()}",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.outline,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                }
+                                            }
+                                        }
                                         Text(
                                             text = perk.description,
                                             style = MaterialTheme.typography.bodySmall,

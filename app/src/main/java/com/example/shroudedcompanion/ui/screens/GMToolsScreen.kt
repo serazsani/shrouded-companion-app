@@ -153,7 +153,8 @@ fun createProjectFromRune(magicObject: MagicObject): CraftingProject {
         cv = if (magicObject.cv > 0) magicObject.cv else 50,
         craftCost = magicObject.craftCost,
         description = desc,
-        progress = 0
+        progress = 0,
+        associatedMagicObject = magicObject
     )
 }
 

@@ -358,6 +358,12 @@ fun CharacterDetailScreen(
                                 val updatedProjects = character.craftingProjects.filter { it.id != completedProject.id }
                                 onUpdateInventory(updatedInventory)
                                 onUpdateCraftingProjects(updatedProjects)
+                            },
+                            onConvertToMagicObject = { convertedRune, completedProject ->
+                                val updatedMagicObjects = character.magicObjects + convertedRune
+                                val updatedProjects = character.craftingProjects.filter { it.id != completedProject.id }
+                                onUpdateMagicObjects(updatedMagicObjects)
+                                onUpdateCraftingProjects(updatedProjects)
                             }
                         )
                     }

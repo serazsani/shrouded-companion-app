@@ -274,7 +274,8 @@ fun CreateMagicObjectDialog(
             cv = if (obj.cv > 0) obj.cv else 50,
             craftCost = obj.craftCost,
             description = desc,
-            progress = 0
+            progress = 0,
+            associatedMagicObject = obj
         )
         onCreateProject(project)
     }

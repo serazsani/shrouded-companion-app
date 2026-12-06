@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
@@ -50,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import com.example.shroudedcompanion.data.model.CraftingProject
 import com.example.shroudedcompanion.data.model.CraftingProjectType
 import com.example.shroudedcompanion.data.model.InventoryItem
+import com.example.shroudedcompanion.data.model.MagicObject
 import com.example.shroudedcompanion.data.repository.SkillsRepository
 
 @Composable
@@ -57,6 +59,7 @@ fun CraftingSection(
     craftingProjects: List<CraftingProject>,
     onUpdateProjects: (List<CraftingProject>) -> Unit,
     onConvertToItem: (InventoryItem, CraftingProject) -> Unit,
+    onConvertToMagicObject: (MagicObject, CraftingProject) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     var expandedProjectId by remember { mutableStateOf<String?>(null) }
@@ -319,7 +322,21 @@ fun CraftingSection(
 
                                     Spacer(modifier = Modifier.width(8.dp))
 
-                                    if ((project.projectType == CraftingProjectType.CREATION || project.projectType == CraftingProjectType.POTION_DISTILLATION) && project.associatedItem != null) {
+                                    if (project.projectType == CraftingProjectType.CREATION && project.associatedMagicObject != null) {
+                                        Button(
+                                            onClick = {
+                                                onConvertToMagicObject(project.associatedMagicObject, project)
+                                            },
+                                            enabled = isCompleted,
+                                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                                        ) {
+                                            Icon(imageVector = Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("Convert to Rune")
+                                        }
+
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                    } else if ((project.projectType == CraftingProjectType.CREATION || project.projectType == CraftingProjectType.POTION_DISTILLATION) && project.associatedItem != null) {
                                         Button(
                                             onClick = {
                                                 onConvertToItem(project.associatedItem, project)

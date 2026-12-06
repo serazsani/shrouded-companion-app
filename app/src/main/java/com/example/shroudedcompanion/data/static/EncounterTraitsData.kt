@@ -6,7 +6,7 @@ import com.example.shroudedcompanion.data.model.EncounterTrait
 
 object EncounterTraitsData {
 
-    val ALL_ANIMAL_TRAITS: List<EncounterTrait> = listOf(
+    val ALL_ANIMAL_TRAITS = listOf(
         EncounterTrait(
             id = "anim_small",
             name = "Small",
@@ -187,7 +187,7 @@ object EncounterTraitsData {
         )
     )
 
-    val ALL_CONSTRUCT_TRAITS: List<EncounterTrait> = listOf(
+    val ALL_CONSTRUCT_TRAITS = listOf(
         EncounterTrait(
             id = "const_heavy",
             name = "Heavy",
@@ -294,6 +294,7 @@ object EncounterTraitsData {
             allowMultiple = false,
             applicableBaselines = listOf(EncounterBaselineType.CONSTRUCT)
         )
+
     )
 
     val ALL_ENCOUNTER_TRAITS: List<EncounterTrait> = ALL_ANIMAL_TRAITS + ALL_CONSTRUCT_TRAITS

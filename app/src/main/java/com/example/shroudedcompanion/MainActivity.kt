@@ -74,7 +74,7 @@ fun ShroudedCompanionApp(viewModel: MainViewModel = viewModel()) {
                 topBar = {
                     val titleText = when (uiState.currentScreen) {
                         AppScreen.CHARACTERS -> "Characters"
-                        AppScreen.CREATE_CHARACTER -> "New Character"
+                        AppScreen.CREATE_CHARACTER -> if (uiState.isImportMode) "Import Character" else "New Character"
                         AppScreen.CHARACTER_DETAIL -> uiState.selectedCharacter?.name ?: "Character"
                         AppScreen.EXPORT -> "Export"
                         AppScreen.GM_TOOLS -> "GM Tools"
@@ -120,7 +120,10 @@ fun ShroudedCompanionApp(viewModel: MainViewModel = viewModel()) {
                                     viewModel.openCharacter(character)
                                 },
                                 onCreateNewCharacter = {
-                                    viewModel.navigateTo(AppScreen.CREATE_CHARACTER)
+                                    viewModel.navigateToCreateCharacter(isImportMode = false)
+                                },
+                                onImportCharacter = {
+                                    viewModel.navigateToCreateCharacter(isImportMode = true)
                                 },
                                 onDeleteCharacter = { characterId ->
                                     viewModel.deleteCharacter(characterId)
@@ -131,6 +134,7 @@ fun ShroudedCompanionApp(viewModel: MainViewModel = viewModel()) {
                         AppScreen.CREATE_CHARACTER -> {
                             CreateCharacterScreen(
                                 canCancel = uiState.characters.isNotEmpty(),
+                                isImportMode = uiState.isImportMode,
                                 onCreateCharacter = { name, background, attributes, skills, money ->
                                     viewModel.createCharacter(name, background, attributes, skills, money)
                                 },

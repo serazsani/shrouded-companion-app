@@ -244,6 +244,14 @@ object StatCalculator {
         var shadow = 0
         var univ = 0
 
+        phys += when (character.background.skinComposition) {
+            HybridizationScale.PURE_HUMAN -> 0
+            HybridizationScale.MOSTLY_HUMAN -> 1
+            HybridizationScale.PURE_GRAY -> 2
+            HybridizationScale.MOSTLY_SHADE -> 2
+            HybridizationScale.PURE_SHADE -> 3
+        }
+
         for (item in equippedArmorsAndShields) {
             val dr = item.damageReduction
             phys += dr.physical
@@ -367,9 +375,7 @@ object StatCalculator {
         val sr = if (isConstruct) stabLvl else res + stabLvl
         val er = if (isConstruct) resistLvl * 2 else pow + resistLvl
 
-        val traitCaBonus = traitCounts.entries.sumOf { (tId, count) ->
-            (EncounterRepository.ALL_ENCOUNTER_TRAITS.find { it.id == tId }?.extraNotes?.let { if (it.contains("+1 CA")) 1 else 0 } ?: 0) * count
-        }
+        val traitCaBonus = selectedTraitsList.sumOf { it.caBonus }
 
         val cas = (agi / 4) + 1 + traitCaBonus
         val mas = pow / 4

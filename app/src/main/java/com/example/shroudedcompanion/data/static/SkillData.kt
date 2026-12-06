@@ -98,7 +98,7 @@ object SkillData {
                 SkillPerk(
                     id = "conc5b",
                     name = "Shake off",
-                    description = "during combat, you may spend one Action to attempt removing a single Mental effect from yourself. The DC of this roll is the same as the DC of the initial roll to resist the effect. Outside of combat, as turns are not measured, you may remove any or all mind affecting effects from yourself, rolling for each of them individually. You may use an Action for this even if an effect would make you lose all Actions in a round.",
+                    description = "during combat, you may spend one Action to attempt removing a single Mental effect from yourself. The DC of this roll is the same as the DC of the initial roll to resist the effect. Outside of combat, as turns are not measured, you may remove any or all mind affecting effects from yourself, rolling for each of them individually. You may use an Action for this roll even if an effect would make you lose all Actions in a round.",
                     levelRequired = 5
                 )
             ),
@@ -414,52 +414,89 @@ object SkillData {
             )
         ),
         SkillDefinition(
-            id = "emp",
-            name = "Empathy",
+            id = "drive",
+            name = "Drive",
             category = SkillCategory.GENERAL,
             baseDifficulty = 1.0,
-            description = "Resistance skill. Used in the calculation of Spirit Resistance. Can be used to sense feelings and emotions of people. Roll: Empathy + POW opposed by SR – on a success, you sense the true feelings and emotions of the target, including if they lie about their emotions.",
-            associatedAttribute = AttributeKey.POW,
+            description = "Agi or Int: drive various vehicles. Vehicles, driving rolls and DCs are explained in the Equipment, money, and all material things chapter of this book. Training in this skill includes owning a driver’s license, but does not include owning a vehicle. By default, the Drive skill allows operating only Small and Medium vehicles on Land, Rail, and Water. You can Provide a Service with this skill, but if you do not own a vehicle, you can only roll Attribute/2 + Skill level/2 (rounded down) dice as you need to use a provided one.",
+            associatedAttribute = AttributeKey.AGI,
             level5Perks = listOf(
                 SkillPerk(
-                    id = "emp5a",
-                    name = "Mind reader",
-                    description = "your Empathy checks to sense true feelings and emotions take only a CA instead of a full round. On a critical success, you can also sense their surface thoughts.",
+                    id = "drive5a",
+                    name = "Specialization",
+                    description = "This Perk has two options, seen below. You can choose the other Specialization when you gain another Perk from this skill. Choosing either of them as your Prelude Perk multiplies your starting money by 1.5. - Heavy Vehicles: you can make Drive checks to operate Large and Massive vehicles OR: - Pilot: you can make Drive checks to operate Air vehicles",
+                    moneyModifier = 1.5,
                     levelRequired = 5
                 ),
                 SkillPerk(
-                    id = "emp5b",
-                    name = "Calm nerves",
-                    description = "in combat, as an Action you can roll Empathy + POW opposed by SR to remove an Emotional Effect from an ally within Medium Aura.",
+                    id = "drive5b",
+                    name = "Stunt driver",
+                    description = "Unlocks stunt maneuvers when driving Small and Medium vehicles. Non-stunt maneuver checks gain 1 Advantage.",
                     levelRequired = 5
                 )
             ),
             level10Perks = listOf(
                 SkillPerk(
-                    id = "emp10a",
-                    name = "True Empath",
-                    description = "when rolling Empathy checks, you can take 10 in place of a roll. You can also sense emotional effects currently affecting the target.",
+                    id = "drive10a",
+                    name = "Professional",
+                    description = "When driving a vehicle of your specialization, you may take 10 in place of any roll made to attempt maneuvers and on rolls made when Providing a Service. Obtaining this perk provides a one-time 50% discount on purchasing a single vehicle that you can operate.",
                     levelRequired = 10
                 ),
                 SkillPerk(
-                    id = "emp10b",
-                    name = "Soothing voice",
-                    description = "Calm nerves can be used on multiple allies within Medium Aura with a single roll. If successful, it removes all Emotional Effects from them.",
+                    id = "drive10b",
+                    name = "Carbrained",
+                    description = "Non-stunt maneuver checks gain 1 additional Advantage and Stunt maneuver checks gain 1 Advantage. If Power > 4, may roll Drive with POW instead of Agi or Int; while doing so, non-stunt maneuver checks (except Recovery) automatically succeed, Stunt checks gain 1 additional Advantage, and you can use the Overdrive maneuver.",
                     levelRequired = 10
                 )
             )
         ),
         SkillDefinition(
-            id = "endurance",
+            id = "empathy",
+            name = "Empathy",
+            category = SkillCategory.GENERAL,
+            baseDifficulty = 1.0,
+            description = "used to identify intentions, truthfulness and the general attitude of someone based on body language and conversation. Roll: Empathy + Cha opposed by ER; or counter-rolls: you may roll Empathy + Cha against someone’s Persuasion, Intimidation or Charm roll in place of an MR or SR check. This does not work against magical effects that require an MR or SR roll.",
+            associatedAttribute = AttributeKey.CHA,
+            level5Perks = listOf(
+                SkillPerk(
+                    id = "empathy5a",
+                    name = "Emotional attunement",
+                    description = "spend 10 minutes to roll Empathy + Cha against an emotional effect’s DC or coherence on self or a single target to identify it. You can then roll again to remove it. Can also be used to restore 1 point of Spirit Attribute, in this case the DC is the target’s SR. Cannot be used in combat.",
+                    levelRequired = 5
+                ),
+                SkillPerk(
+                    id = "empathy5b",
+                    name = "Intuition",
+                    description = "you add your Charisma to the Initiative calculated attribute. You automatically assume a Defensive stance during Surprise rounds in combat and aren’t considered Defenseless.",
+                    levelRequired = 5
+                )
+            ),
+            level10Perks = listOf(
+                SkillPerk(
+                    id = "empathy10a",
+                    name = "Limited telepathy",
+                    description = "able to suggest feelings and simple thoughts through concentration (without signing or speaking) to one target at a time. If the target knows about and willingly accepts the connection, no roll is needed, but you may roll Empathy + POW opposed by SR each round in case of unwilling targets. Only works on targets you can see and who are within your Large Aura. Despite not costing any magic energy to perform nor does it trigger Concentration rolls to maintain, this is a magical effect and as such counts towards your number of maintained effects. Your target cannot telepathically respond to you unless they also have this Perk.",
+                    levelRequired = 10
+                ),
+                SkillPerk(
+                    id = "empathy10b",
+                    name = "Limited precognition",
+                    description = "in combat, you can spend 1 Action to study a target you can see who is within your Large Aura. Roll Empathy + Cha opposed by ER: on a success, all your attack and defense rolls against this target gain 1 Advantage for this round. Additionally, this target cannot critically hit you, even with guaranteed criticals.",
+                    levelRequired = 10
+                )
+            )
+        ),
+        SkillDefinition(
+            id = "end",
             name = "Endurance",
             category = SkillCategory.GENERAL,
             baseDifficulty = 1.0,
-            description = "used to perform physical activities that require stamina, like running long distances, holding breath, resisting extreme cold or heat. Rolls: Endurance + Vit against DC-s or opposed by ER.",
-            associatedAttribute = AttributeKey.VIT,
+            description = "Resistance skill. Used in the calculation of Body Resistance and in rolls made to perform feats of strength. Rolls: Endurance + Str to lift a few inches above ground (DC = weight/4), drag (DC = weight/3), lift overhead or carry (DC = weight/2) an object, person or creature. If lifting a person, add their equipment’s weight to their base weight. As this is not a combat skill, it cannot be used in combat against unwilling targets.",
+            associatedAttribute = AttributeKey.STR,
             level5Perks = listOf(
                 SkillPerk(
                     id = "end5a",
-                    name = "Feats of strength",
+                    name = "Pack Mule",
                     description = "add Endurance skill level/2 (rounded down) to your Carry calculated attribute. Add Vit/2 (rounded down) to Endurance checks when performing feats of strength.",
                     levelRequired = 5
                 ),
@@ -897,27 +934,65 @@ object SkillData {
                 SkillPerk(
                     id = "bureau5a",
                     name = "Legalese",
-                    description = "when reviewing or writing legal contracts, add Bureaucracy skill level/2 to your roll. When dealing with administrative processes, you can take 10.",
-                    levelRequired = 5
+                    description = "you can use your Bureaucracy skill level in place of Charisma when making Persuasion or Intimidation checks. Additionally, when creating a falsified document with Forgery, the maximum Reveal DC bonus is increased by half of your Bureaucracy skill level, and the DC increment per Reveal DC bonus is reduced to 2. If you choose this as your Prelude perk, multiply your starting money by 1.5.",
+                    levelRequired = 5,
+                    moneyModifier = 1.5
                 ),
                 SkillPerk(
                     id = "bureau5b",
-                    name = "Loophole",
-                    description = "when dealing with administrative processes, you can attempt to find a loophole in the laws or regulations. Roll Bureaucracy + Int against the DC of the process: on a success, bypass a requirement or restriction of the process.",
+                    name = "Politician",
+                    description = " you have established connections with two political or corporate entities, one in the Kingdom and one in the Empire – you choose these when you acquire this perk. When interacting with members of these entities, you can roll Bureaucracy + Int opposed by their MR (or their own Bureaucracy + Int, whichever is higher) to ask for a favor, request classified information, or gain entry to otherwise restricted areas – within the limit of the person’s authority. If the request poses personal risk for the target, they gain one or more Advantages on the MR roll. If you choose this as your Prelude Perk, you have made a powerful ally of high status that you can ask a single political favor from. Once you have used this favor however, it is gone forever.",
                     levelRequired = 5
                 )
             ),
             level10Perks = listOf(
                 SkillPerk(
                     id = "bureau10a",
-                    name = "Bureaucratic immunity",
-                    description = "you have enough influence and knowledge of the legal system to avoid minor legal consequences. When accused of a minor crime or violation, you can roll Bureaucracy + Int against a DC determined by the severity of the offense: on a success, dismiss the charges or avoid the penalty.",
+                    name = "Objection!",
+                    description = "if you fail a defense or resistance roll against an attack, spell, condition, or other harmful effect, you can object to it. Roll Bureaucracy + Int against the same DC you failed your defense or resistance roll against: on a success, you can treat the original roll as if it was a success. In combat, this costs your Reaction for the round. You can only use this Perk against the same effect once: if an effect requires multiple rolls, you can only object to one of them. This perk cannot be used against automatic hits or effects that don’t allow a defense or resistance roll, and against effects you caused or created, including Concentration checks to maintain spells.",
                     levelRequired = 10
                 ),
                 SkillPerk(
                     id = "bureau10b",
-                    name = "Master of red tape",
-                    description = "you can use the bureaucracy to slow down or block your opponents’ actions. Roll Bureaucracy + Int against a DC determined by the scope of the action: on a success, delay or prevent the action from taking place for a period of time determined by the GM.",
+                    name = "Do You Know Who I Am?",
+                    description = "Your political influence grew to the point where you can manipulate institutions to work in your favor. Once per session, you can arrange for an official directive to be issued, altered, or withdrawn by an institution of your choosing that you personally visit. This can include arrest warrants, entry permits, or any other legal paperwork that is within the authority of the institution. Roll Bureaucracy + Int against a DC determined by the scope and legitimacy of the directive: on a success, your executive order is carried out and is considered perfectly legal at the time – but it does not prevent the directive from being challenged or investigated later. On a failure, the institution might become suspicious of your activities and you can be barred from interacting with them in the future.",
+                    levelRequired = 10
+                )
+            )
+        ),
+        SkillDefinition(
+            id = "instr",
+            name = "Instruction",
+            category = SkillCategory.KNOWLEDGE,
+            baseDifficulty = 1.0,
+            description = "Instruct and teach others. Roll Instruction + Int + the target’s Int to temporarily increase a target’s skill level, or to provide skill-specific xp to the target. When providing temporary skill levels, the maximum level transferred is determined by the lower between the skill and Instruction: the DC of this check is 10 + the transferred skill level, on a success, the target may use this skill as if they were trained in it on the level provided. Perks are not transferred this way. This effect remains in place during the instruction process and for another 1 round for every minute spent instructing. You can use 6 hours of downtime to provide skill-specific xp to a single target: the DC of this check is 15 + the target’s current skill level, on a success, the skill-specific xp provided equals the amount by which the check was passed. Can only provide xp if the target’s skill level is lower than the lower between your skill and Instruction.  Magic skills are exempt from both of these uses. You are also able to provide Instruction as a service. If you choose this as your Prelude skill, multiply your starting money by 1.5.",
+            associatedAttribute = AttributeKey.INT,
+            moneyModifier = 1.5,
+            level5Perks = listOf(
+                SkillPerk(
+                    id = "instr5a",
+                    name = "Teacher",
+                    description = "may use Instruction to provide xp for Magic skills if the target’s POW is 4 or higher with the exception of Spellcraft: Resist: it can be trained even if the target’s POW is lower than 4. When providing xp to others for Knowledge or Magic skills, increase the xp provided per session by d10. When temporarily transferring levels of a Knowledge skill, increase the retention duration to minutes. Magic skill levels still cannot be transferred with Instruction. When providing Instruction as a service to teach Knowledge skills, increase each roll by 1, or by 2 when teaching Magic skills.",
+                    levelRequired = 5
+                ),
+                SkillPerk(
+                    id = "instr5b",
+                    name = "Trainer",
+                    description = "when providing xp to others for General or Combat skills, increase the xp provided per session by d10. When temporarily providing a target with levels of a General or Combat skill, increase the retention duration to minutes, and if the temporary level provided is 5 or higher, a single level 5 Perk can be transferred with it. When providing Instruction as a service to teach General skills, increase each roll by 1, or by 2 when teaching Combat skills.",
+                    levelRequired = 5
+                )
+            ),
+            level10Perks = listOf(
+                SkillPerk(
+                    id = "instr10a",
+                    name = "Polymath",
+                    description = "if POW is 4 or higher, choose 2 Magic and 2 Knowledge skills you are trained in; otherwise choose 4 Knowledge skills you are trained in. Rolls with these skills gain 1 Advantage. When using Instruction to transfer skill levels or provide xp for these skills, add the level of the skill to the roll. In addition, when providing xp for any Knowledge or Magic skill, increase the xp provided by d10. When providing Instruction as a service, gain 3 additional dice.",
+                    levelRequired = 10
+                ),
+                SkillPerk(
+                    id = "instr10b",
+                    name = "Drill sergeant",
+                    description = "when providing xp to others for General or Combat skills, further increase the xp provided by d10. Able to provide xp for General or Combat skills to multiple targets per session: the DC is based on the highest skill level of the group. They all receive skill-specific xp equal to their own Int plus the 2d10 from the perk bonuses. When providing Instruction as a service, gain 3 additional dice.",
                     levelRequired = 10
                 )
             )
@@ -1345,14 +1420,14 @@ object SkillData {
             level10Perks = listOf(
                 SkillPerk(
                     id = "unarmed10a",
-                    name = "Pressure point",
-                    description = "when attacking unarmed, if the attack is critical, choose one of the following effects to apply in addition to dealing damage: Stun, Bleed, Paralyze, Knock Down or Shove.",
+                    name = "Martial master",
+                    description = "when calculating stance bonuses based on skill level, increase the effective skill level by 5. You can Parry and Damage Equipment while unarmed. You can change your stance for free when you spend CA-s to attack or when you use a Reaction.",
                     levelRequired = 10
                 ),
                 SkillPerk(
                     id = "unarmed10b",
-                    name = "Iron fist",
-                    description = "your unarmed attacks deal additional damage equal to your Unarmed skill level/2 (rounded down). Ignore physical DR on targets up to your Strength level.",
+                    name = "Improvisation master",
+                    description = "you can add your full strength bonus to your Unarmed attacks’ damage. Additionally, when spending CA-s to move, you can make an unarmed attack before, during or after moving using the same CA. When using CA-s to attack while unarmed, you may attack twice. You can treat improvised weapons as if they were of Top Tier quality to calculate modifiers based on weapon tier.",
                     levelRequired = 10
                 )
             )
@@ -1361,34 +1436,34 @@ object SkillData {
             id = "alchemy",
             name = "Alchemy",
             category = SkillCategory.MAGIC,
-            baseDifficulty = 2.0,
-            description = "manipulate inorganic and organic matter.",
+            baseDifficulty = 3.0,
+            description = "create, destroy and manipulate matter.",
             associatedAttribute = AttributeKey.POW,
             level5Perks = listOf(
                 SkillPerk(
                     id = "alchemy5a",
-                    name = "Reaching alchemy",
-                    description = "your inorganic and organic Create, Destroy, Shape and Restore glyphs can be cast at Short range instead of Melee range.",
+                    name = "Reaching Alchemy",
+                    description = "may add short range to Alchemy spells.",
                     levelRequired = 5
                 ),
                 SkillPerk(
                     id = "alchemy5b",
-                    name = "Restoration",
-                    description = "you gain access to the Restore glyph in both the Inorganic and Organic frames.",
+                    name = "Restoration expert",
+                    description = "gain access to the Restore glyph.",
                     levelRequired = 5
                 )
             ),
             level10Perks = listOf(
                 SkillPerk(
                     id = "alchemy10a",
-                    name = "Matter creation",
-                    description = "the weight value of matter created by Create glyphs is doubled for the same spellcrafting value.",
+                    name = "Penetration",
+                    description = "with this perk, it is possible to use alchemy spells on objects held or worn by others, except bound items. When used this way, roll a spell attack against the target’s defense. Objects cannot be Shaped to enter a creature’s body, but they can be damaged or even destroyed.",
                     levelRequired = 10
                 ),
                 SkillPerk(
                     id = "alchemy10b",
-                    name = "Penetration",
-                    description = "your Shape glyphs can affect materials worn by creatures. To do this, roll Alchemy + POW opposed by the target’s ER: if successful, you can shape the equipment worn by the target.",
+                    name = "Expeditious Alchemy",
+                    description = "when using the Shape glyph, crafting checks gain 1 Advantage and can be made every MA instead of every Round. Additionally, on a success gain an additional 1d10 progress.",
                     levelRequired = 10
                 )
             )
@@ -1398,19 +1473,19 @@ object SkillData {
             name = "Electric",
             category = SkillCategory.MAGIC,
             baseDifficulty = 2.0,
-            description = "manipulate electric current and magnetic fields.",
+            description = "manipulate electricity and magnetism.",
             associatedAttribute = AttributeKey.POW,
             level5Perks = listOf(
                 SkillPerk(
                     id = "electric5a",
-                    name = "Voltage spike",
-                    description = "critical hits with Arc glyphs cause Stun in addition to dealing damage.",
+                    name = "High voltage",
+                    description = "electricity you create has a higher voltage than usual. When you deal electric damage, the attack can jump to another target within Short range of your initial target, with half the potency of the original spell, rounded down. For attacks with an area, apply this effect to only one target of your choice: the bounce attack is always single target.",
                     levelRequired = 5
                 ),
                 SkillPerk(
                     id = "electric5b",
-                    name = "Magnetic field",
-                    description = "when using Attract or Repulse glyphs, gain 1 Advantage on defense rolls against metallic weapons and projectiles.",
+                    name = "Amped up",
+                    description = "electricity you create has a stronger current than usual. Your electric attacks ignore DR up to Electric skill level/2 (rounded down). Additionally, when using an Arc glyph, for every 3 points of Electric damage you deal after accounting for DR, you additionally deal 1 point of Fire damage. This Fire damage ignores any fire DR. When you apply a condition (or your attack is critical) with an Arc glyph, you apply both paralyze and burn.",
                     levelRequired = 5
                 )
             ),
@@ -1418,7 +1493,7 @@ object SkillData {
                 SkillPerk(
                     id = "electric10a",
                     name = "Chain lightning",
-                    description = "when Arc hits a target, it can chain to a second target within Short range. Make a separate attack roll against the second target with 1 Disadvantage. If successful, deal half damage to the second target.",
+                    description = "when you deal electric damage, the attack can jump to another target within Short range of your initial target. The potency of this bouncing attack is reduced by 1 after each hit. You can keep repeating this until your spell runs of out of potency, you miss, or one of your targets takes 0 damage from the attack. These bounce attacks can hit the same target multiple times but must hit another target in-between. For attacks with an area, apply this effect for only one target of your choice: the bounce attacks are always single target.",
                     levelRequired = 10
                 ),
                 SkillPerk(
