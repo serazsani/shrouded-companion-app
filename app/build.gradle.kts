@@ -4,13 +4,13 @@ plugins {
 }
 
 android {
-    namespace = "com.example.shroudedcompanion"
+    namespace = "com.janetseran.shroudedcompanion"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.example.shroudedcompanion"
+        applicationId = "com.janetseran.shroudedcompanion"
         minSdk = 28
         targetSdk = 37
         versionCode = 1
