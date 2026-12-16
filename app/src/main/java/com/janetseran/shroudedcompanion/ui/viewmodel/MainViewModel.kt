@@ -2,6 +2,12 @@ package com.janetseran.shroudedcompanion.ui.viewmodel
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
+import android.content.Intent
+import androidx.lifecycle.viewModelScope
+import com.janetseran.shroudedcompanion.data.cloud.CloudSaveMetadata
+import com.janetseran.shroudedcompanion.data.cloud.DriveCloudSaveManager
+import com.janetseran.shroudedcompanion.data.cloud.GoogleAccountUser
+import com.janetseran.shroudedcompanion.data.cloud.GoogleAuthManager
 import com.janetseran.shroudedcompanion.data.model.AppThemeMode
 import com.janetseran.shroudedcompanion.data.model.CharacterAttributes
 import com.janetseran.shroudedcompanion.data.model.CharacterBackground
@@ -18,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 enum class AppScreen(val title: String) {
     CHARACTERS("Characters"),
@@ -37,18 +44,139 @@ data class MainUiState(
     val gmMagicObjects: List<MagicObject> = emptyList(),
     val gmCraftingProjects: List<CraftingProject> = emptyList(),
     val encounters: List<EncounterProfile> = emptyList(),
-    val isImportMode: Boolean = false
+    val isImportMode: Boolean = false,
+    val googleUser: GoogleAccountUser? = null,
+    val isSyncingCloud: Boolean = false,
+    val cloudSyncMessage: String? = null,
+    val cloudSaveMetadata: CloudSaveMetadata? = null
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = CharacterRepository(application)
     private val encounterRepository = EncounterRepository(application)
+    val googleAuthManager = GoogleAuthManager(application)
 
     private val _uiState = MutableStateFlow(MainUiState())
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
     init {
         loadInitialData()
+        checkGoogleAccountState()
+    }
+
+    private fun checkGoogleAccountState() {
+        val user = googleAuthManager.getLastSignedInAccount()
+        _uiState.update { it.copy(googleUser = user) }
+        if (user != null) {
+            refreshCloudSaveMetadata(user)
+        }
+    }
+
+    fun onGoogleSignInResult(data: Intent?) {
+        val result = googleAuthManager.handleSignInResult(data)
+        result.onSuccess { user ->
+            _uiState.update {
+                it.copy(
+                    googleUser = user,
+                    cloudSyncMessage = "Signed in as ${user.email}"
+                )
+            }
+            refreshCloudSaveMetadata(user)
+        }.onFailure { error ->
+            _uiState.update {
+                it.copy(cloudSyncMessage = "Google Sign-In failed: ${error.localizedMessage}")
+            }
+        }
+    }
+
+    fun signOutGoogle() {
+        googleAuthManager.signOut {
+            _uiState.update {
+                it.copy(
+                    googleUser = null,
+                    cloudSaveMetadata = null,
+                    cloudSyncMessage = "Signed out of Google account"
+                )
+            }
+        }
+    }
+
+    fun refreshCloudSaveMetadata(user: GoogleAccountUser? = _uiState.value.googleUser) {
+        if (user == null) return
+        viewModelScope.launch {
+            val driveManager = DriveCloudSaveManager(getApplication(), user.account)
+            val result = driveManager.getCloudSaveMetadata()
+            result.onSuccess { meta ->
+                _uiState.update { it.copy(cloudSaveMetadata = meta) }
+            }
+        }
+    }
+
+    fun uploadToCloud() {
+        val user = _uiState.value.googleUser ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSyncingCloud = true, cloudSyncMessage = null) }
+            val jsonData = repository.exportAllDataAsJson()
+            val driveManager = DriveCloudSaveManager(getApplication(), user.account)
+            val result = driveManager.uploadCloudSave(jsonData)
+
+            result.onSuccess {
+                refreshCloudSaveMetadata(user)
+                _uiState.update {
+                    it.copy(
+                        isSyncingCloud = false,
+                        cloudSyncMessage = "Cloud save uploaded successfully!"
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(
+                        isSyncingCloud = false,
+                        cloudSyncMessage = "Upload failed: ${error.localizedMessage}"
+                    )
+                }
+            }
+        }
+    }
+
+    fun downloadFromCloud() {
+        val user = _uiState.value.googleUser ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSyncingCloud = true, cloudSyncMessage = null) }
+            val driveManager = DriveCloudSaveManager(getApplication(), user.account)
+            val result = driveManager.downloadCloudSave()
+
+            result.onSuccess { jsonData ->
+                val success = repository.importAllDataFromJson(jsonData)
+                if (success) {
+                    loadInitialData()
+                    _uiState.update {
+                        it.copy(
+                            isSyncingCloud = false,
+                            cloudSyncMessage = "Save data restored from cloud successfully!"
+                        )
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            isSyncingCloud = false,
+                            cloudSyncMessage = "Failed to parse cloud save data."
+                        )
+                    }
+                }
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(
+                        isSyncingCloud = false,
+                        cloudSyncMessage = "Download failed: ${error.localizedMessage}"
+                    )
+                }
+            }
+        }
+    }
+
+    fun clearCloudSyncMessage() {
+        _uiState.update { it.copy(cloudSyncMessage = null) }
     }
 
     private fun loadInitialData() {

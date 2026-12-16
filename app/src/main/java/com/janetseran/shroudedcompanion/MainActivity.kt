@@ -2,7 +2,9 @@ package com.janetseran.shroudedcompanion
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -53,6 +55,12 @@ fun ShroudedCompanionApp(viewModel: MainViewModel = viewModel()) {
     val uiState by viewModel.uiState.collectAsState()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+
+    val googleSignInLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        viewModel.onGoogleSignInResult(result.data)
+    }
 
     ShroudedCompanionTheme(themeMode = uiState.themeMode) {
         ModalNavigationDrawer(
@@ -210,6 +218,25 @@ fun ShroudedCompanionApp(viewModel: MainViewModel = viewModel()) {
                                 currentThemeMode = uiState.themeMode,
                                 onThemeModeSelected = { mode ->
                                     viewModel.updateThemeMode(mode)
+                                },
+                                googleUser = uiState.googleUser,
+                                isSyncingCloud = uiState.isSyncingCloud,
+                                cloudSyncMessage = uiState.cloudSyncMessage,
+                                cloudSaveMetadata = uiState.cloudSaveMetadata,
+                                onSignInClick = {
+                                    googleSignInLauncher.launch(viewModel.googleAuthManager.getSignInIntent())
+                                },
+                                onSignOutClick = {
+                                    viewModel.signOutGoogle()
+                                },
+                                onUploadCloudClick = {
+                                    viewModel.uploadToCloud()
+                                },
+                                onDownloadCloudClick = {
+                                    viewModel.downloadFromCloud()
+                                },
+                                onClearSyncMessage = {
+                                    viewModel.clearCloudSyncMessage()
                                 }
                             )
                         }

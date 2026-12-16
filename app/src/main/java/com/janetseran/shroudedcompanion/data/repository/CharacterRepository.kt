@@ -850,4 +850,54 @@ class CharacterRepository(context: Context) {
         }
         prefs.edit { putString(KEY_GM_CRAFTING_PROJECTS, jsonArray.toString()) }
     }
+
+    fun exportAllDataAsJson(): String {
+        val root = JSONObject().apply {
+            put("version", 1)
+            put("timestamp", System.currentTimeMillis())
+            put("characters", JSONArray(prefs.getString(KEY_CHARACTERS, "[]")))
+            put("gmInventory", JSONArray(prefs.getString(KEY_GM_INVENTORY, "[]")))
+            put("gmMagicObjects", JSONArray(prefs.getString(KEY_GM_MAGIC_OBJECTS, "[]")))
+            put("gmCraftingProjects", JSONArray(prefs.getString(KEY_GM_CRAFTING_PROJECTS, "[]")))
+            if (prefs.contains(KEY_LAST_OPENED_ID)) {
+                put("lastOpenedCharacterId", prefs.getString(KEY_LAST_OPENED_ID, null))
+            }
+            if (prefs.contains(KEY_THEME_MODE)) {
+                put("themeMode", prefs.getString(KEY_THEME_MODE, AppThemeMode.SYSTEM_DEFAULT.name))
+            }
+        }
+        return root.toString(2)
+    }
+
+    fun importAllDataFromJson(jsonData: String): Boolean {
+        return try {
+            val root = JSONObject(jsonData)
+            prefs.edit {
+                if (root.has("characters")) {
+                    putString(KEY_CHARACTERS, root.getJSONArray("characters").toString())
+                }
+                if (root.has("gmInventory")) {
+                    putString(KEY_GM_INVENTORY, root.getJSONArray("gmInventory").toString())
+                }
+                if (root.has("gmMagicObjects")) {
+                    putString(KEY_GM_MAGIC_OBJECTS, root.getJSONArray("gmMagicObjects").toString())
+                }
+                if (root.has("gmCraftingProjects")) {
+                    putString(KEY_GM_CRAFTING_PROJECTS, root.getJSONArray("gmCraftingProjects").toString())
+                }
+                if (root.has("lastOpenedCharacterId") && !root.isNull("lastOpenedCharacterId")) {
+                    putString(KEY_LAST_OPENED_ID, root.getString("lastOpenedCharacterId"))
+                } else {
+                    remove(KEY_LAST_OPENED_ID)
+                }
+                if (root.has("themeMode")) {
+                    putString(KEY_THEME_MODE, root.getString("themeMode"))
+                }
+            }
+            true
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
+    }
 }
