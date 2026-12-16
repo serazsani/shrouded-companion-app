@@ -10,6 +10,8 @@ import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.Scope
 import com.google.api.services.drive.DriveScopes
 
+import com.janetseran.shroudedcompanion.R
+
 data class GoogleAccountUser(
     val displayName: String?,
     val email: String?,
@@ -22,6 +24,7 @@ class GoogleAuthManager(private val context: Context) {
     private val driveScope = Scope(DriveScopes.DRIVE_APPDATA)
 
     private val gso: GoogleSignInOptions = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+        .requestIdToken(context.getString(R.string.default_web_client_id))
         .requestEmail()
         .requestScopes(driveScope)
         .build()
